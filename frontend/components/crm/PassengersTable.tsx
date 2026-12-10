@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { crmApi, type CustomerFilters } from "@/lib/api";
+import { SpinnerBlock } from "@/components/ui/Spinner";
 
 const STAGE_COLORS: Record<string, string> = {
   lead: "var(--sw-muted)", inquiry: "#38bdf8", quoted: "#facc15",
@@ -17,11 +18,19 @@ export function PassengersTable({
   onChange: (p: Partial<CustomerFilters>) => void;
   onSelect: (p: any) => void;
 }) {
-  const { data } = useQuery({ queryKey: ["passengers", filters], queryFn: () => crmApi.listPassengers(filters) });
+  const { data, isLoading } = useQuery({ queryKey: ["passengers", filters], queryFn: () => crmApi.listPassengers(filters) });
+
+  if (isLoading) {
+    return (
+      <div className="sw-card overflow-hidden">
+        <SpinnerBlock label="Loading passengers…" />
+      </div>
+    );
+  }
 
   return (
     <div className="sw-card overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="max-w-full overflow-x-auto">
         <table className="w-full min-w-[720px] border-collapse text-[13.5px]">
           <thead>
             <tr className="border-b border-white/10 text-left text-[12px] uppercase tracking-wide text-[color:var(--sw-muted)]">

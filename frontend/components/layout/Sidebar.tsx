@@ -162,7 +162,7 @@ export function AppShell({
       </aside>
 
       {/* ---- main content: full width on mobile, offset by the fixed sidebar at md+ ---- */}
-      <main className="min-h-screen p-5 sm:p-7 md:ml-[var(--sw-sidebar-w)] md:p-8">{children}</main>
+      <main className="min-h-screen min-w-0 overflow-x-hidden p-5 sm:p-7 md:ml-[var(--sw-sidebar-w)] md:p-8">{children}</main>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { formatDistanceToNow } from "date-fns";
 import toast from "react-hot-toast";
 import { X, Phone, Mail, MessageCircle, MessagesSquare, Users2, StickyNote, PlaneTakeoff } from "lucide-react";
 import { crmApi } from "@/lib/api";
+import { Spinner, SpinnerBlock } from "@/components/ui/Spinner";
 
 const KIND_ICON: Record<string, any> = {
   call: Phone, email: Mail, whatsapp: MessageCircle, sms: MessagesSquare,
@@ -14,12 +15,12 @@ const KIND_ICON: Record<string, any> = {
 
 export function PassengerDrawer({ passengerId, onClose }: { passengerId: string | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const { data: passenger } = useQuery({
+  const { data: passenger, isLoading: passengerLoading } = useQuery({
     queryKey: ["passenger", passengerId],
     queryFn: () => crmApi.getPassenger(passengerId!),
     enabled: !!passengerId,
   });
-  const { data: interactions } = useQuery({
+  const { data: interactions, isLoading: interactionsLoading } = useQuery({
     queryKey: ["interactions", passengerId],
     queryFn: () => crmApi.listInteractions(passengerId!),
     enabled: !!passengerId,
@@ -71,11 +72,19 @@ export function PassengerDrawer({ passengerId, onClose }: { passengerId: string 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
-          <div>
-            <h2 className="font-[family-name:var(--font-display)] text-[1.25rem] font-bold">{passenger?.name}</h2>
-            <p className="mt-0.5 text-[13px] text-[color:var(--sw-muted)]">{passenger?.email || passenger?.phone || "No contact on file"}</p>
+          <div className="min-w-0">
+            {passengerLoading ? (
+              <div className="flex items-center gap-2 text-[color:var(--sw-muted)]">
+                <Spinner size="sm" /> <span className="text-[13px]">Loading passenger…</span>
+              </div>
+            ) : (
+              <>
+                <h2 className="font-[family-name:var(--font-display)] text-[1.25rem] font-bold">{passenger?.name}</h2>
+                <p className="mt-0.5 text-[13px] text-[color:var(--sw-muted)]">{passenger?.email || passenger?.phone || "No contact on file"}</p>
+              </>
+            )}
           </div>
-          <button onClick={onClose} className="sw-btn-secondary p-2!"><X size={16} /></button>
+          <button onClick={onClose} className="sw-btn-secondary shrink-0 p-2!"><X size={16} /></button>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -135,7 +144,8 @@ export function PassengerDrawer({ passengerId, onClose }: { passengerId: string 
         </div>
 
         <div className="mt-3 divide-y divide-white/[0.06]">
-          {(interactions || []).map((i: any) => {
+          {interactionsLoading && <SpinnerBlock label="Loading timeline…" minHeight={80} />}
+          {!interactionsLoading && (interactions || []).map((i: any) => {
             const Icon = KIND_ICON[i.kind] || StickyNote;
             return (
               <div key={i.id} className="flex items-start gap-2.5 py-3 first:pt-0">
@@ -151,7 +161,7 @@ export function PassengerDrawer({ passengerId, onClose }: { passengerId: string 
               </div>
             );
           })}
-          {!interactions?.length && <p className="py-4 text-[13px] text-[color:var(--sw-muted)]">No touchpoints logged yet.</p>}
+          {!interactionsLoading && !interactions?.length && <p className="py-4 text-[13px] text-[color:var(--sw-muted)]">No touchpoints logged yet.</p>}
         </div>
       </div>
     </div>

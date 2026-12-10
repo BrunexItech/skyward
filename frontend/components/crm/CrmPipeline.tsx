@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { crmApi } from "@/lib/api";
+import { Spinner } from "@/components/ui/Spinner";
 
 const LABELS: Record<string, string> = {
   lead: "Lead", inquiry: "Inquiry", quoted: "Quoted", booked: "Booked",
@@ -9,10 +10,19 @@ const LABELS: Record<string, string> = {
 };
 
 export function CrmPipeline({ active, onPick }: { active?: string; onPick: (stage?: string) => void }) {
-  const { data } = useQuery({ queryKey: ["crm-stats"], queryFn: crmApi.stats });
+  const { data, isLoading } = useQuery({ queryKey: ["crm-stats"], queryFn: crmApi.stats });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center gap-2 py-3 text-[color:var(--sw-muted)]">
+        <Spinner size="sm" />
+        <span className="text-[12.5px]">Loading pipeline…</span>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex gap-2.5 overflow-x-auto pb-1">
+    <div className="flex max-w-full gap-2.5 overflow-x-auto pb-1">
       <button
         onClick={() => onPick(undefined)}
         className={`sw-card sw-card-interactive min-w-[112px] shrink-0 px-4 py-3 text-left transition-colors ${
