@@ -51,7 +51,7 @@ async def sync_all() -> dict:
                     continue
 
                 new_messages += 1
-                classification = classify(msg["text"])
+                classification = await classify(msg["text"])
                 seen = SeenMessage(
                     platform=conn.platform, external_id=external_id, kind="dm",
                     author_name=msg.get("author_name") or "Unknown", message=msg["text"],

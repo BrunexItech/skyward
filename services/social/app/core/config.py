@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     UPLOAD_POST_API_KEY: str = ""
     UPLOAD_POST_BASE_URL: str = "https://api.upload-post.com/api"
 
+    # Optional: when set, comment/DM lead classification calls OpenAI instead
+    # of the keyword heuristic, catching buying signals that don't use the
+    # exact keyword list (e.g. "any seats left next week?"). Falls back to
+    # the heuristic automatically if unset or the call fails.
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4o-mini"
+
     # Used by this service to call the CRM's service-to-service lead intake
     # (POST /crm/leads/ingest) whenever a poll turns up a buying-signal
     # comment or DM.
