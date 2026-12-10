@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import toast from "react-hot-toast";
-import { X, Phone, Mail, MessageCircle, MessagesSquare, Users2, StickyNote, PlaneTakeoff } from "lucide-react";
+import { X, Phone, Mail, MessageCircle, MessagesSquare, Users2, StickyNote, PlaneTakeoff, Sparkles } from "lucide-react";
 import { crmApi } from "@/lib/api";
 import { Spinner, SpinnerBlock } from "@/components/ui/Spinner";
 
@@ -92,6 +92,13 @@ export function PassengerDrawer({ passengerId, onClose }: { passengerId: string 
           <span className="sw-badge capitalize">Loyalty: {passenger?.loyalty_tier}</span>
           {passenger?.preferred_route && <span className="sw-badge">{passenger.preferred_route}</span>}
         </div>
+
+        {passenger?.ai_summary && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg bg-white/[0.03] px-3 py-2.5">
+            <Sparkles size={13} className="mt-0.5 shrink-0 text-[color:var(--sw-red)]" />
+            <p className="text-[12.5px] text-[color:var(--sw-muted)]">{passenger.ai_summary}</p>
+          </div>
+        )}
 
         {/* ---- direct contact, with trail ---- */}
         <div className="mt-5 grid grid-cols-3 gap-2">

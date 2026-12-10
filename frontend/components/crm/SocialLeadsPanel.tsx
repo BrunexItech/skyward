@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 import { crmApi } from "@/lib/api";
 import { SpinnerBlock } from "@/components/ui/Spinner";
@@ -55,6 +56,21 @@ export function SocialLeadsPanel() {
             </div>
             <span className="sw-badge shrink-0">{l.status}</span>
           </div>
+          {l.ai_summary && (
+            <div
+              style={{ marginTop: "0.65rem", display: "flex", gap: "0.5rem", alignItems: "flex-start", borderRadius: "0.6rem", background: "rgba(255,255,255,0.03)", padding: "0.55rem 0.7rem" }}
+            >
+              <Sparkles size={13} className="mt-0.5 shrink-0 text-[color:var(--sw-red)]" />
+              <div style={{ minWidth: 0 }}>
+                <p style={{ fontSize: "0.8rem", color: "var(--sw-text)" }}>{l.ai_summary}</p>
+                {l.suggested_reply && (
+                  <p style={{ marginTop: "0.3rem", fontSize: "0.78rem", color: "var(--sw-muted)" }}>
+                    Suggested reply: <span style={{ color: "var(--sw-text)" }}>{l.suggested_reply}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
           {l.status === "new" && (
             <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
               <button className="sw-btn-primary" style={{ padding: "0.35rem 0.8rem", fontSize: "0.75rem" }} onClick={() => convert(l.id, l.author_name)}>

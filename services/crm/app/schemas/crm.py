@@ -164,6 +164,7 @@ class SocialLeadOut(BaseModel):
     intent: str
     confidence: float | None = None
     ai_summary: str | None = None
+    suggested_reply: str | None = None
     status: str
     converted_passenger_id: str | None = None
     detected_at: datetime | None = None

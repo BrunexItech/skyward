@@ -69,6 +69,8 @@ async def sync_all() -> dict:
                             "route_interest": classification["route_interest"],
                             "intent": classification["intent"],
                             "confidence": classification["confidence"],
+                            "ai_summary": classification.get("summary"),
+                            "suggested_reply": classification.get("suggested_reply"),
                             "thread_external_id": external_id,
                         })
                         seen.ingested = True
