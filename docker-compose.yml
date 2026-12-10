@@ -64,9 +64,11 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       CRM_BASE_URL: http://crm:8000
       LEAD_INGEST_TOKEN: ${LEAD_INGEST_TOKEN:-change-me}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
       ALLOWED_ORIGINS: '["*"]'
     volumes:
       - ./secrets:/app/secrets:ro
+      - social_uploads:/app/media
 
   email:
     build: ./services/email
@@ -158,3 +160,4 @@ volumes:
   pgdata:
   email_uploads:
   whatsapp_sessions:
+  social_uploads:

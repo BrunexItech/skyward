@@ -1,6 +1,8 @@
+import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,12 +14,44 @@ from app.models.post import Post, PostKind, PostStatus
 from app.models.seen_message import SeenMessage
 from app.schemas.social import (
     AnalyticsOut, ConnectionOut, ConnectRequest, ConnectResponse, InboxSyncResult,
-    PostCreate, PostOut, SeenMessageOut,
+    MediaUploadOut, PostCreate, PostOut, SeenMessageOut,
 )
 from app.services import inbox_sync
 from app.services.upload_post_client import UploadPostError, upload_post_client
 
 router = APIRouter(prefix="/social", tags=["social"])
+
+_MEDIA_DIR = Path(__file__).resolve().parents[2] / "media" / "uploads"
+_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+_MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic"}
+_VIDEO_EXT = {".mp4", ".mov", ".webm", ".m4v", ".avi", ".mkv"}
+
+
+@router.post("/media/upload", response_model=MediaUploadOut)
+async def upload_media(
+    file: UploadFile = File(...), user: CurrentUser = Depends(require_permission("social:write")),
+):
+    """Accepts an actual image or video file from the composer, stores it,
+    and hands back the public URL Upload Post needs to fetch it from —
+    this is the one upload button behind both the photo and video paths."""
+    ext = Path(file.filename or "").suffix.lower()
+    if ext in _IMAGE_EXT:
+        kind = "image"
+    elif ext in _VIDEO_EXT:
+        kind = "video"
+    else:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unsupported file type. Use an image or video file.")
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "File is empty")
+    if len(data) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "File is larger than 100 MB")
+
+    name = f"{uuid.uuid4().hex}{ext}"
+    (_MEDIA_DIR / name).write_bytes(data)
+    return MediaUploadOut(url=f"{settings.PUBLIC_BASE_URL}/api/social/media/uploads/{name}", kind=kind)
 
 
 @router.get("/config")

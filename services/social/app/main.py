@@ -2,8 +2,11 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api import router as api_router
 from app.core.config import settings
@@ -53,6 +56,10 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+_media_dir = Path(__file__).resolve().parent.parent / "media" / "uploads"
+_media_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/media/uploads", StaticFiles(directory=str(_media_dir)), name="media")
 
 
 @app.get("/health", tags=["health"])

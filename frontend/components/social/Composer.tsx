@@ -1,39 +1,72 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PenSquare, Send } from "lucide-react";
+import { PenSquare, Send, Upload, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { socialApi } from "@/lib/api";
+import { Spinner } from "@/components/ui/Spinner";
+
+type MediaItem = { url: string; kind: "image" | "video" };
 
 export function Composer() {
   const qc = useQueryClient();
   const { data: connections } = useQuery({ queryKey: ["social-connections"], queryFn: socialApi.listConnections });
   const connectedPlatforms = Array.from(new Set((connections || []).filter((c: any) => c.status === "connected").map((c: any) => c.platform)));
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [profileUsername, setProfileUsername] = useState("skyward-airlines");
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
-  const [photoUrls, setPhotoUrls] = useState("");
-  const [videoUrl, setVideoUrl] = useState("");
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [isStory, setIsStory] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
 
-  const hasVideo = videoUrl.trim().length > 0;
-  const hasPhotos = photoUrls.trim().length > 0;
+  const hasVideo = media.some((m) => m.kind === "video");
+  const hasPhotos = media.some((m) => m.kind === "image");
   const instagramOnly = platforms.length === 1 && platforms[0] === "instagram";
-  const canBeStory = instagramOnly && (hasPhotos || hasVideo);
+  const canBeStory = instagramOnly && media.length > 0;
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || !files.length) return;
+    const picked = Array.from(files);
+    const firstKind = picked[0].type.startsWith("video/") ? "video" : picked[0].type.startsWith("image/") ? "image" : null;
+    if (!firstKind) {
+      toast.error("Only image or video files are supported");
+      return;
+    }
+    // A video stands alone; photos can be several, but mixing with an
+    // existing video (or picking several videos at once) isn't supported.
+    const toUpload = firstKind === "video" ? [picked[0]] : picked.filter((f) => f.type.startsWith("image/"));
+
+    setUploading(true);
+    try {
+      const uploaded: MediaItem[] = [];
+      for (const file of toUpload) {
+        const result = await socialApi.uploadMedia(file);
+        uploaded.push(result);
+      }
+      setMedia((cur) => (firstKind === "video" ? uploaded : [...cur.filter((m) => m.kind === "image"), ...uploaded]));
+    } catch (e: any) {
+      toast.error(e.message || "Upload failed");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeMedia = (url: string) => setMedia((cur) => cur.filter((m) => m.url !== url));
 
   const create = useMutation({
     mutationFn: () => {
       const kind = hasVideo ? "video" : hasPhotos ? "photos" : "text";
-      const media_urls = hasVideo ? [videoUrl.trim()] : hasPhotos ? photoUrls.split(",").map((s) => s.trim()).filter(Boolean) : [];
       return socialApi.createPost({
         profile_username: profileUsername,
         kind,
         platforms,
         caption,
-        media_urls,
+        media_urls: media.map((m) => m.url),
         media_type: canBeStory && isStory ? "STORIES" : undefined,
         scheduled_at: scheduleAt ? new Date(scheduleAt).toISOString() : undefined,
       });
@@ -41,8 +74,7 @@ export function Composer() {
     onSuccess: (post) => {
       qc.invalidateQueries({ queryKey: ["social-posts"] });
       setCaption("");
-      setPhotoUrls("");
-      setVideoUrl("");
+      setMedia([]);
       setIsStory(false);
       setScheduleAt("");
       toast.success(post.status === "failed" ? `Post failed: ${post.error}` : scheduleAt ? "Scheduled" : "Posted");
@@ -62,7 +94,7 @@ export function Composer() {
         <h3 className="text-[0.95rem] font-semibold">Compose</h3>
       </div>
       <p className="mt-1 text-[12.5px] text-[color:var(--sw-muted)]">
-        Write a caption and attach photos or a video. Both go out together in one post.
+        Write a caption and upload photos or a video. Both go out together in one post.
       </p>
 
       <div className="mt-4">
@@ -99,36 +131,57 @@ export function Composer() {
         <textarea className="sw-input min-h-[90px]" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="New route alert: Nairobi to Lamu, now daily..." />
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="sw-label">Photo URLs (optional, comma separated)</label>
-          <input
-            className="sw-input"
-            value={photoUrls}
-            onChange={(e) => setPhotoUrls(e.target.value)}
-            placeholder="https://..."
-            disabled={hasVideo}
-          />
-        </div>
-        <div>
-          <label className="sw-label">Video URL (optional)</label>
-          <input
-            className="sw-input"
-            value={videoUrl}
-            onChange={(e) => setVideoUrl(e.target.value)}
-            placeholder="https://..."
-            disabled={hasPhotos}
-          />
-        </div>
+      <div className="mt-3">
+        <label className="sw-label">Photos or video</label>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          className="hidden"
+          onChange={(e) => handleFiles(e.target.files)}
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[12.5px] font-medium text-[color:var(--sw-muted)] transition-colors hover:text-[color:var(--sw-text)] disabled:opacity-60"
+        >
+          {uploading ? <Spinner size="sm" /> : <Upload size={14} />}
+          {uploading ? "Uploading…" : "Upload photos or a video"}
+        </button>
+        <p className="mt-1 text-[11.5px] text-[color:var(--sw-muted)]">
+          Pick several photos at once, or one video — not both in the same post.
+        </p>
+
+        {media.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {media.map((m) => (
+              <div key={m.url} className="relative size-20 overflow-hidden rounded-lg border border-white/10">
+                {m.kind === "image" ? (
+                  <img src={m.url} alt="" className="size-full object-cover" />
+                ) : (
+                  <video src={m.url} className="size-full object-cover" muted />
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeMedia(m.url)}
+                  className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-white"
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      <p className="mt-1 text-[11.5px] text-[color:var(--sw-muted)]">A post can carry photos or a video, not both at once; the caption goes with either.</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <label className={`flex items-center gap-2 text-[12.5px] ${canBeStory ? "text-[color:var(--sw-muted)]" : "text-white/20"}`}>
           <input type="checkbox" checked={isStory} disabled={!canBeStory} onChange={(e) => setIsStory(e.target.checked)} />
           Post as an Instagram Story
         </label>
-        {!canBeStory && (hasPhotos || hasVideo) && (
+        {!canBeStory && media.length > 0 && (
           <span className="text-[11.5px] text-[color:var(--sw-muted)]">Stories need Instagram selected on its own.</span>
         )}
       </div>
@@ -146,7 +199,7 @@ export function Composer() {
       <button
         className="sw-btn-primary mt-4 flex items-center gap-1.5"
         onClick={() => create.mutate()}
-        disabled={create.isPending || !platforms.length || !profileUsername}
+        disabled={create.isPending || uploading || !platforms.length || !profileUsername}
       >
         <Send size={14} /> {create.isPending ? "Posting..." : scheduleAt ? "Schedule post" : "Post now"}
       </button>

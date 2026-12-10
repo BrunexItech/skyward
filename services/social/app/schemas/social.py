@@ -53,6 +53,11 @@ class PostOut(BaseModel):
     created_at: datetime
 
 
+class MediaUploadOut(BaseModel):
+    url: str
+    kind: str  # image | video
+
+
 class AnalyticsOut(BaseModel):
     profile_username: str
     configured: bool

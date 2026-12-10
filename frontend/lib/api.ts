@@ -137,6 +137,7 @@ export const socialApi = {
     request<any[]>(SOCIAL_BASE, `/social/connections/sync?profile_username=${encodeURIComponent(profileUsername)}`, { method: "POST" }),
   disconnect: (connectionId: string) => request<any>(SOCIAL_BASE, `/social/connections/${connectionId}`, { method: "DELETE" }),
   listPosts: () => request<any[]>(SOCIAL_BASE, "/social/posts"),
+  uploadMedia: (file: File) => uploadFile<{ url: string; kind: "image" | "video" }>(SOCIAL_BASE, "/social/media/upload", file),
   createPost: (body: any) => request<any>(SOCIAL_BASE, "/social/posts", { method: "POST", body: JSON.stringify(body) }),
   refreshPost: (postId: string) => request<any>(SOCIAL_BASE, `/social/posts/${postId}/refresh`, { method: "POST" }),
   analytics: (profileUsername: string) =>

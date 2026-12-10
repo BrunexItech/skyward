@@ -10,3 +10,4 @@ node_modules/
 .claude/
 services/whatsapp-worker/sessions/*
 !services/whatsapp-worker/sessions/.gitkeep
+*.tsbuildinfo
