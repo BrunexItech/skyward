@@ -1,0 +1,12 @@
+secrets/
+.env
+*.pyc
+__pycache__/
+venv/
+.venv/
+node_modules/
+.next/
+*.log
+.claude/
+services/whatsapp-worker/sessions/*
+!services/whatsapp-worker/sessions/.gitkeep

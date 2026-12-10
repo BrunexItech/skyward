@@ -1,0 +1,158 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-skyward}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-skyward}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-dbs.sh:/docker-entrypoint-initdb.d/init-dbs.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-skyward}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  auth:
+    build: ./services/auth
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-skyward}:${POSTGRES_PASSWORD:-skyward}@postgres:5432/auth_db
+      JWT_PRIVATE_KEY_FILE: /app/secrets/jwt_private.pem
+      JWT_PUBLIC_KEY_FILE: /app/secrets/jwt_public.pem
+      SEED_SUPER_ADMIN_EMAIL: ${SEED_SUPER_ADMIN_EMAIL:-admin@skywardairlines.co.ke}
+      SEED_SUPER_ADMIN_PASSWORD: ${SEED_SUPER_ADMIN_PASSWORD:-ChangeMe123!}
+      ALLOWED_ORIGINS: '["*"]'
+    volumes:
+      - ./secrets:/app/secrets:ro
+
+  crm:
+    build: ./services/crm
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-skyward}:${POSTGRES_PASSWORD:-skyward}@postgres:5432/crm_db
+      JWT_PUBLIC_KEY_FILE: /app/secrets/jwt_public.pem
+      LEAD_INGEST_TOKEN: ${LEAD_INGEST_TOKEN:-change-me}
+      ALLOWED_ORIGINS: '["*"]'
+    volumes:
+      - ./secrets:/app/secrets:ro
+
+  social:
+    build: ./services/social
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-skyward}:${POSTGRES_PASSWORD:-skyward}@postgres:5432/social_db
+      JWT_PUBLIC_KEY_FILE: /app/secrets/jwt_public.pem
+      UPLOAD_POST_API_KEY: ${UPLOAD_POST_API_KEY:-}
+      UPLOAD_POST_BASE_URL: ${UPLOAD_POST_BASE_URL:-https://api.upload-post.com/api}
+      CRM_BASE_URL: http://crm:8000
+      LEAD_INGEST_TOKEN: ${LEAD_INGEST_TOKEN:-change-me}
+      ALLOWED_ORIGINS: '["*"]'
+    volumes:
+      - ./secrets:/app/secrets:ro
+
+  email:
+    build: ./services/email
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-skyward}:${POSTGRES_PASSWORD:-skyward}@postgres:5432/email_db
+      JWT_PUBLIC_KEY_FILE: /app/secrets/jwt_public.pem
+      CRM_BASE_URL: http://crm:8000
+      LEAD_INGEST_TOKEN: ${LEAD_INGEST_TOKEN:-change-me}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@skywardairlines.co.ke}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Skyward Airlines}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      ALLOWED_ORIGINS: '["*"]'
+    volumes:
+      - ./secrets:/app/secrets:ro
+      - email_uploads:/app/uploads
+
+  whatsapp-worker:
+    build: ./services/whatsapp-worker
+    restart: unless-stopped
+    environment:
+      MESSAGING_INTERNAL_URL: http://messaging:8000
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET:-change-me}
+    volumes:
+      - whatsapp_sessions:/app/sessions
+
+  messaging:
+    build: ./services/messaging
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-skyward}:${POSTGRES_PASSWORD:-skyward}@postgres:5432/messaging_db
+      JWT_PUBLIC_KEY_FILE: /app/secrets/jwt_public.pem
+      CRM_BASE_URL: http://crm:8000
+      WHATSAPP_WORKER_URL: http://whatsapp-worker:4001
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET:-change-me}
+      MOBILESASA_TOKEN: ${MOBILESASA_TOKEN:-}
+      MOBILESASA_SENDER_ID: ${MOBILESASA_SENDER_ID:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
+      WHATSAPP_CLOUD_TOKEN: ${WHATSAPP_CLOUD_TOKEN:-}
+      WHATSAPP_CLOUD_PHONE_NUMBER_ID: ${WHATSAPP_CLOUD_PHONE_NUMBER_ID:-}
+      ALLOWED_ORIGINS: '["*"]'
+    volumes:
+      - ./secrets:/app/secrets:ro
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - auth
+      - crm
+      - social
+      - email
+      - messaging
+    environment:
+      NEXT_PUBLIC_AUTH_API_URL: /api/auth
+      NEXT_PUBLIC_CRM_API_URL: /api/crm
+      NEXT_PUBLIC_SOCIAL_API_URL: /api/social
+      NEXT_PUBLIC_EMAIL_API_URL: /api/email
+      NEXT_PUBLIC_MESSAGING_API_URL: /api/messaging
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - auth
+      - crm
+      - social
+      - email
+      - messaging
+      - frontend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  pgdata:
+  email_uploads:
+  whatsapp_sessions:

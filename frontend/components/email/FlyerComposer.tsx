@@ -1,0 +1,182 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ImagePlus, Send } from "lucide-react";
+import toast from "react-hot-toast";
+import { crmApi, emailApi } from "@/lib/api";
+import { FlyerPreview } from "./FlyerPreview";
+import { SegmentBuilder, type Segment } from "./SegmentBuilder";
+
+export function FlyerComposer() {
+  const qc = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { data: config } = useQuery({ queryKey: ["email-config"], queryFn: emailApi.config });
+  const { data: routes } = useQuery({ queryKey: ["crm-routes"], queryFn: crmApi.routes });
+
+  const [segment, setSegment] = useState<Segment>({});
+  const [name, setName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [subheading, setSubheading] = useState("");
+  const [bodyText, setBodyText] = useState("");
+  const [bannerUrl, setBannerUrl] = useState("");
+  const [promoRoute, setPromoRoute] = useState("");
+  const [promoPrice, setPromoPrice] = useState("");
+  const [travelWindow, setTravelWindow] = useState("");
+  const [ctaLabel, setCtaLabel] = useState("Book Now");
+  const [ctaUrl, setCtaUrl] = useState("https://skywardairlines.com");
+  const [uploading, setUploading] = useState(false);
+
+  const handleUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const { url } = await emailApi.uploadBanner(file);
+      setBannerUrl(url);
+    } catch (err: any) {
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const send = useMutation({
+    mutationFn: () =>
+      emailApi.createCampaign({
+        name: name || subject,
+        subject,
+        headline,
+        subheading: subheading || undefined,
+        body_html: bodyText ? bodyText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>") : undefined,
+        banner_image_url: bannerUrl || undefined,
+        promo_route: promoRoute || undefined,
+        promo_price: promoPrice || undefined,
+        travel_window: travelWindow || undefined,
+        cta_label: ctaLabel,
+        cta_url: ctaUrl,
+        segment,
+      }),
+    onSuccess: (campaign) => {
+      qc.invalidateQueries({ queryKey: ["email-campaigns"] });
+      toast.success(`Sending to ${campaign.recipient_count} passenger(s)`);
+      setSubject("");
+      setHeadline("");
+      setSubheading("");
+      setBodyText("");
+    },
+    onError: (err: any) => toast.error(err.message || "Could not send campaign"),
+  });
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+      <div className="flex flex-col gap-5">
+        {config && !config.smtp_configured && (
+          <div className="sw-card border-[color:var(--sw-red)]/30! p-4 text-[13px] text-[color:var(--sw-red)]">
+            SMTP isn't configured yet. Campaigns can be built and recipients resolved, but delivery will fail until SMTP_HOST/SMTP_USER/SMTP_PASSWORD are set.
+          </div>
+        )}
+
+        <div className="sw-card p-5">
+          <h3 className="text-[0.95rem] font-semibold">Flyer details</h3>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="sw-label">Campaign name (internal)</label>
+              <input className="sw-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="December Mombasa push" />
+            </div>
+            <div>
+              <label className="sw-label">Email subject</label>
+              <input className="sw-input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Fly to Mombasa from KES 6,500" />
+            </div>
+          </div>
+
+          <div className="mt-3">
+            <label className="sw-label">Banner image</label>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                className="sw-btn-secondary flex items-center gap-1.5"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+              >
+                <ImagePlus size={14} /> {uploading ? "Uploading..." : bannerUrl ? "Replace image" : "Upload image"}
+              </button>
+              {bannerUrl && <span className="text-[12px] text-[color:var(--sw-muted)]">Uploaded</span>}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => e.target.files?.[0] && handleUpload(e.target.files[0])}
+              />
+            </div>
+          </div>
+
+          <div className="mt-3">
+            <label className="sw-label">Headline</label>
+            <input className="sw-input" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Mombasa fares just dropped" />
+          </div>
+          <div className="mt-3">
+            <label className="sw-label">Subheading</label>
+            <input className="sw-input" value={subheading} onChange={(e) => setSubheading(e.target.value)} placeholder="Beat the crowds, book your beach escape today." />
+          </div>
+          <div className="mt-3">
+            <label className="sw-label">Body copy</label>
+            <textarea className="sw-input min-h-[80px]" value={bodyText} onChange={(e) => setBodyText(e.target.value)} />
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="sw-label">Promo route</label>
+              <select className="sw-input" value={promoRoute} onChange={(e) => setPromoRoute(e.target.value)}>
+                <option value="">None</option>
+                {(routes?.destinations || []).map((d: string) => (
+                  <option key={d} value={`Nairobi - ${d}`}>{`Nairobi - ${d}`}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="sw-label">Fare from</label>
+              <input className="sw-input" value={promoPrice} onChange={(e) => setPromoPrice(e.target.value)} placeholder="KES 6,500" />
+            </div>
+            <div>
+              <label className="sw-label">Travel window</label>
+              <input className="sw-input" value={travelWindow} onChange={(e) => setTravelWindow(e.target.value)} placeholder="Valid until 31 Jan" />
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="sw-label">Button label</label>
+              <input className="sw-input" value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} />
+            </div>
+            <div>
+              <label className="sw-label">Button link</label>
+              <input className="sw-input" value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} />
+            </div>
+          </div>
+        </div>
+
+        <SegmentBuilder segment={segment} onChange={setSegment} />
+
+        <button
+          className="sw-btn-primary flex w-fit items-center gap-2 px-6! py-3!"
+          onClick={() => send.mutate()}
+          disabled={send.isPending || !subject || !headline}
+        >
+          <Send size={16} /> {send.isPending ? "Sending..." : "Send campaign"}
+        </button>
+      </div>
+
+      <div className="lg:sticky lg:top-5 lg:self-start">
+        <p className="sw-label">Live preview</p>
+        <FlyerPreview
+          data={{
+            headline, subheading, bodyText, bannerImageUrl: bannerUrl,
+            promoRoute, promoPrice, travelWindow, ctaLabel,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
