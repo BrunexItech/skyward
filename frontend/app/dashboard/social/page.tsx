@@ -1,10 +1,10 @@
 "use client";
 
 import { Megaphone } from "lucide-react";
-import { ConnectionsPanel } from "@/components/social/ConnectionsPanel";
 import { Composer } from "@/components/social/Composer";
 import { PostsHistory } from "@/components/social/PostsHistory";
 import { ContentCalendarModal } from "@/components/social/ContentCalendarModal";
+import { ConnectionsPanelModal } from "@/components/social/ConnectionsPanelModal";
 import { InboxPanel } from "@/components/social/InboxPanel";
 
 export default function SocialPage() {
@@ -19,10 +19,11 @@ export default function SocialPage() {
             Post to Skyward's social accounts and turn booking inquiries from comments and DMs into CRM leads.
           </p>
         </div>
-        <ContentCalendarModal />
+        <div className="flex flex-wrap gap-2">
+          <ConnectionsPanelModal />
+          <ContentCalendarModal />
+        </div>
       </div>
-
-      <ConnectionsPanel />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Composer />
