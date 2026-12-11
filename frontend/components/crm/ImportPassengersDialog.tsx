@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, UploadCloud, X } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, UploadCloud, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { crmApi } from "@/lib/api";
 
@@ -22,16 +22,29 @@ export function ImportPassengersDialog({ open, onClose }: { open: boolean; onClo
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [processing, setProcessing] = useState(false);
 
   const importMutation = useMutation({
-    mutationFn: () => crmApi.importPassengers(file as File),
+    mutationFn: () => {
+      setProgress(0);
+      setProcessing(false);
+      return crmApi.importPassengers(file as File, (pct) => {
+        setProgress(pct);
+        if (pct >= 100) setProcessing(true);
+      });
+    },
     onSuccess: (data) => {
       setResult(data);
+      setProcessing(false);
       qc.invalidateQueries({ queryKey: ["passengers"] });
       qc.invalidateQueries({ queryKey: ["crm-stats"] });
       toast.success(`Imported ${data.created} passenger${data.created === 1 ? "" : "s"}`);
     },
-    onError: (err: any) => toast.error(err.message || "Import failed"),
+    onError: (err: any) => {
+      setProcessing(false);
+      toast.error(err.message || "Import failed");
+    },
   });
 
   const downloadTemplate = () => {
@@ -47,6 +60,8 @@ export function ImportPassengersDialog({ open, onClose }: { open: boolean; onClo
   const reset = () => {
     setFile(null);
     setResult(null);
+    setProgress(0);
+    setProcessing(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -72,24 +87,47 @@ export function ImportPassengersDialog({ open, onClose }: { open: boolean; onClo
         <button onClick={downloadTemplate} className="mt-4 text-[12.5px] font-medium text-[color:var(--sw-red)] hover:underline">
           Download a CSV template
         </button>
-
-        <p className="mt-2 text-[11.5px] text-[color:var(--sw-muted)]">
-          Only a <strong>name</strong> column is required — email, phone, preferred_route, loyalty_tier, stage, nationality,
-          passport_number, frequent_flyer_number, location, country, notes and tags (separated by <code>;</code>) are all
-          optional. Header spelling is forgiving (e.g. "Phone Number" works). Rows matching an existing email or phone are
-          skipped as duplicates.
-        </p>
+        <p className="mt-1 text-[11.5px] text-[color:var(--sw-muted)]">Only a name column is required — everything else is optional.</p>
 
         <div className="mt-4">
           <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 py-5 text-[13px] font-medium text-[color:var(--sw-muted)] transition-colors hover:border-[color:var(--sw-red)]/40 hover:text-[color:var(--sw-text)]"
-          >
-            <UploadCloud size={16} /> {file ? file.name : "Choose a CSV file"}
-          </button>
+          {file ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-4 py-3">
+              <div className="flex items-center gap-2 text-[13px] text-emerald-300">
+                <CheckCircle2 size={16} className="shrink-0" />
+                <span className="truncate font-medium">{file.name}</span>
+                <span className="shrink-0 text-emerald-300/70">({(file.size / 1024).toFixed(0)} KB)</span>
+              </div>
+              {!importMutation.isPending && (
+                <button type="button" onClick={() => setFile(null)} className="shrink-0 text-emerald-300/70 hover:text-emerald-200">
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 py-5 text-[13px] font-medium text-[color:var(--sw-muted)] transition-colors hover:border-[color:var(--sw-red)]/40 hover:text-[color:var(--sw-text)]"
+            >
+              <UploadCloud size={16} /> Choose a CSV file
+            </button>
+          )}
         </div>
+
+        {importMutation.isPending && (
+          <div className="mt-4">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-[color:var(--sw-red)] transition-all"
+                style={{ width: `${processing ? 100 : progress}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11.5px] text-[color:var(--sw-muted)]">
+              {processing ? "Processing rows…" : `Uploading… ${progress}%`}
+            </p>
+          </div>
+        )}
 
         {result && (
           <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3 text-[12.5px]">

@@ -87,9 +87,9 @@ export const crmApi = {
   getPassenger: (id: string) => request<any>(CRM_BASE, `/crm/passengers/${id}`),
   createPassenger: (body: any) =>
     request<any>(CRM_BASE, "/crm/passengers", { method: "POST", body: JSON.stringify(body) }),
-  importPassengers: (file: File) =>
-    uploadFile<{ total_rows: number; created: number; skipped_duplicates: number; errors: { row: number; reason: string }[] }>(
-      CRM_BASE, "/crm/passengers/import", file,
+  importPassengers: (file: File, onProgress?: (pct: number) => void) =>
+    uploadFileWithProgress<{ total_rows: number; created: number; skipped_duplicates: number; errors: { row: number; reason: string }[] }>(
+      CRM_BASE, "/crm/passengers/import", file, onProgress,
     ),
   updatePassenger: (id: string, body: any) =>
     request<any>(CRM_BASE, `/crm/passengers/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
@@ -130,6 +130,36 @@ async function uploadFile<T>(base: string, path: string, file: File): Promise<T>
     throw new ApiError(message, res.status);
   }
   return res.json();
+}
+
+// XHR instead of fetch, so we can report real upload progress for larger files.
+function uploadFileWithProgress<T>(base: string, path: string, file: File, onProgress?: (pct: number) => void): Promise<T> {
+  const token = getToken();
+  const form = new FormData();
+  form.append("file", file);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${base}${path}`);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      let body: any = null;
+      try {
+        body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        /* ignore */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as T);
+      } else {
+        reject(new ApiError(body?.detail || `Upload failed (${xhr.status})`, xhr.status));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError("Upload failed", 0));
+    xhr.send(form);
+  });
 }
 
 export const socialApi = {
