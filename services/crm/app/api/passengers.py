@@ -1,6 +1,8 @@
+import csv
+import io
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -9,11 +11,11 @@ from app.core.config import settings
 from app.core.deps import CurrentUser, require_permission
 from app.db import get_db
 from app.models.booking_interest import BookingInterest, BookingStatus
-from app.models.passenger import Passenger, PassengerStage
+from app.models.passenger import LoyaltyTier, Passenger, PassengerSource, PassengerStage
 from app.models.passenger_interaction import PassengerInteraction
 from app.models.routes import SKYWARD_DESTINATIONS
 from app.schemas.crm import (
-    ActivityItem, BookingCreate, BookingOut, CrmStats, InteractionCreate, InteractionOut,
+    ActivityItem, BookingCreate, BookingOut, CrmStats, ImportError_, ImportSummary, InteractionCreate, InteractionOut,
     PassengerCreate, PassengerListItem, PassengerOut, PassengerUpdate, PipelineStat,
     SegmentRecipient, SegmentSummary,
 )
@@ -169,6 +171,105 @@ async def create_passenger(
     await db.commit()
     await db.refresh(passenger, attribute_names=["bookings"])
     return passenger
+
+
+_CSV_COLUMN_ALIASES = {
+    "name": "name", "full name": "name", "passenger name": "name",
+    "email": "email", "email address": "email",
+    "phone": "phone", "phone number": "phone", "mobile": "phone",
+    "preferred_route": "preferred_route", "preferred route": "preferred_route", "route": "preferred_route",
+    "loyalty_tier": "loyalty_tier", "loyalty tier": "loyalty_tier", "loyalty": "loyalty_tier",
+    "stage": "stage",
+    "nationality": "nationality",
+    "passport_number": "passport_number", "passport number": "passport_number", "passport": "passport_number",
+    "frequent_flyer_number": "frequent_flyer_number", "frequent flyer number": "frequent_flyer_number", "ffn": "frequent_flyer_number",
+    "location": "location",
+    "country": "country",
+    "notes": "notes",
+    "tags": "tags",
+}
+_VALID_LOYALTY = {t.value for t in LoyaltyTier}
+_VALID_STAGE = {s.value for s in PassengerStage}
+
+
+@router.post("/passengers/import", response_model=ImportSummary)
+async def import_passengers(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("crm:write")),
+):
+    """Bulk-loads existing passengers from a CSV export (of a spreadsheet,
+    another CRM, a booking system, etc.) instead of adding them one at a
+    time. Expected columns (any order, header spelling is forgiving): name,
+    email, phone, preferred_route, loyalty_tier, stage, nationality,
+    passport_number, frequent_flyer_number, location, country, notes, tags
+    (semicolon-separated). Only "name" is required per row."""
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "File must be UTF-8 encoded CSV")
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "CSV has no header row")
+    field_map = {raw_name: _CSV_COLUMN_ALIASES.get((raw_name or "").strip().lower()) for raw_name in reader.fieldnames}
+
+    existing = (await db.execute(select(Passenger.email, Passenger.phone))).all()
+    seen_emails = {e.lower() for e, _ in existing if e}
+    seen_phones = {p for _, p in existing if p}
+
+    errors: list[ImportError_] = []
+    created = 0
+    skipped_duplicates = 0
+    total_rows = 0
+
+    for i, raw_row in enumerate(reader, start=2):  # row 1 is the header
+        total_rows += 1
+        row = {field_map[k]: (v or "").strip() for k, v in raw_row.items() if field_map.get(k)}
+
+        name = row.get("name")
+        if not name:
+            errors.append(ImportError_(row=i, reason="Missing name"))
+            continue
+
+        email = row.get("email") or None
+        phone = row.get("phone") or None
+        if (email and email.lower() in seen_emails) or (phone and phone in seen_phones):
+            skipped_duplicates += 1
+            continue
+
+        loyalty_tier = row.get("loyalty_tier", "").lower() or "none"
+        if loyalty_tier not in _VALID_LOYALTY:
+            loyalty_tier = "none"
+        stage = row.get("stage", "").lower() or "lead"
+        if stage not in _VALID_STAGE:
+            stage = "lead"
+        tags = [t.strip() for t in row.get("tags", "").split(";") if t.strip()]
+
+        passenger = Passenger(
+            name=name, email=email, phone=phone,
+            preferred_route=row.get("preferred_route") or None,
+            loyalty_tier=loyalty_tier, stage=stage,
+            nationality=row.get("nationality") or None,
+            passport_number=row.get("passport_number") or None,
+            frequent_flyer_number=row.get("frequent_flyer_number") or None,
+            location=row.get("location") or None,
+            country=row.get("country") or None,
+            notes=row.get("notes") or None,
+            tags=tags,
+            source=PassengerSource.IMPORT,
+            owner_id=user.id,
+        )
+        db.add(passenger)
+        created += 1
+        if email:
+            seen_emails.add(email.lower())
+        if phone:
+            seen_phones.add(phone)
+
+    await db.commit()
+    return ImportSummary(total_rows=total_rows, created=created, skipped_duplicates=skipped_duplicates, errors=errors[:50])
 
 
 @router.get("/passengers/{passenger_id}", response_model=PassengerOut)

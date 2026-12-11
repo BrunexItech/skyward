@@ -9,6 +9,7 @@ import { CrmPipeline } from "@/components/crm/CrmPipeline";
 import { CrmToolbar } from "@/components/crm/CrmToolbar";
 import { PassengersTable } from "@/components/crm/PassengersTable";
 import { AddPassengerDialog } from "@/components/crm/AddPassengerDialog";
+import { ImportPassengersDialog } from "@/components/crm/ImportPassengersDialog";
 import { PassengerDrawer } from "@/components/crm/PassengerDrawer";
 import { SocialLeadsPanel } from "@/components/crm/SocialLeadsPanel";
 import { crmApi, type CustomerFilters } from "@/lib/api";
@@ -28,6 +29,7 @@ function CrmPageInner() {
   const [tab, setTab] = useState<Tab>("passengers");
   const [filters, setFilters] = useState<CustomerFilters>({ limit: 25, offset: 0 });
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(deepLinkId);
   const { data: summary } = useQuery({ queryKey: ["social-leads-summary"], queryFn: crmApi.socialLeadsSummary });
 
@@ -79,9 +81,10 @@ function CrmPageInner() {
         <>
           <CrmStats />
           <CrmPipeline active={filters.stage} onPick={(stage) => patch({ stage, offset: 0 })} />
-          <CrmToolbar filters={filters} onChange={patch} onAdd={() => setAddOpen(true)} />
+          <CrmToolbar filters={filters} onChange={patch} onAdd={() => setAddOpen(true)} onImport={() => setImportOpen(true)} />
           <PassengersTable filters={filters} onChange={patch} onSelect={(p) => setSelectedId(p.id)} />
           <AddPassengerDialog open={addOpen} onClose={() => setAddOpen(false)} />
+          <ImportPassengersDialog open={importOpen} onClose={() => setImportOpen(false)} />
           <PassengerDrawer passengerId={selectedId} onClose={() => setSelectedId(null)} />
         </>
       ) : (

@@ -87,6 +87,10 @@ export const crmApi = {
   getPassenger: (id: string) => request<any>(CRM_BASE, `/crm/passengers/${id}`),
   createPassenger: (body: any) =>
     request<any>(CRM_BASE, "/crm/passengers", { method: "POST", body: JSON.stringify(body) }),
+  importPassengers: (file: File) =>
+    uploadFile<{ total_rows: number; created: number; skipped_duplicates: number; errors: { row: number; reason: string }[] }>(
+      CRM_BASE, "/crm/passengers/import", file,
+    ),
   updatePassenger: (id: string, body: any) =>
     request<any>(CRM_BASE, `/crm/passengers/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   addBooking: (passengerId: string, body: any) =>

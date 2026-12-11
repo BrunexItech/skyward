@@ -98,6 +98,18 @@ class SegmentSummary(BaseModel):
     recipients: list[SegmentRecipient]
 
 
+class ImportError_(BaseModel):
+    row: int
+    reason: str
+
+
+class ImportSummary(BaseModel):
+    total_rows: int
+    created: int
+    skipped_duplicates: int
+    errors: list[ImportError_]
+
+
 class PassengerCreate(BaseModel):
     name: str
     email: str | None = None
