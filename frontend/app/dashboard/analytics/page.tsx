@@ -278,20 +278,39 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
-              <h3 className="text-[13px] font-semibold">Recent posts</h3>
-              <div className="mt-3 divide-y divide-white/5">
-                {postsInRange.slice(0, 6).map((p: any) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 py-2 text-[12px]">
-                    <span className="truncate">{p.caption || "(no caption)"}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] capitalize ${
-                      p.status === "published" ? "bg-emerald-500/15 text-emerald-400" : p.status === "failed" ? "bg-[color:var(--sw-red)]/15 text-[color:var(--sw-red)]" : "bg-white/10 text-[color:var(--sw-muted)]"
-                    }`}>
-                      {p.status}
-                    </span>
-                  </div>
-                ))}
-                {!postsInRange.length && <p className="py-4 text-center text-[12px] text-[color:var(--sw-muted)]">No posts in this range.</p>}
+              <div className="flex items-center justify-between">
+                <h3 className="text-[13px] font-semibold">Recent posts</h3>
+                <span className="text-[10.5px] text-[color:var(--sw-muted)]">{postsInRange.length} in range</span>
               </div>
+              {!postsInRange.length ? (
+                <p className="mt-3 py-4 text-center text-[12px] text-[color:var(--sw-muted)]">No posts in this range.</p>
+              ) : (
+                <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1">
+                  {postsInRange.slice(0, 8).map((p: any) => {
+                    const statusDot = p.status === "published" ? "bg-emerald-400" : p.status === "failed" ? "bg-[color:var(--sw-red)]" : "bg-amber-400";
+                    const thumb = p.media_urls?.[0];
+                    return (
+                      <div key={p.id} className="group relative w-20 shrink-0">
+                        <div className="relative size-20 overflow-hidden rounded-lg border border-white/10 bg-gradient-to-br from-white/[0.08] to-white/[0.02]">
+                          {thumb ? (
+                            p.kind === "video"
+                              ? <video src={thumb} className="size-full object-cover" muted />
+                              : <img src={thumb} alt="" className="size-full object-cover" />
+                          ) : (
+                            <div className="flex size-full items-center justify-center text-[10px] font-medium capitalize text-[color:var(--sw-muted)]">
+                              {p.platforms?.[0] || "post"}
+                            </div>
+                          )}
+                          <span className={`absolute right-1 top-1 size-2 rounded-full ring-2 ring-[color:var(--sw-navy)] ${statusDot}`} />
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[10.5px] leading-tight text-[color:var(--sw-muted)]">
+                          {p.caption || "No caption"}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
