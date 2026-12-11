@@ -18,8 +18,11 @@ async def get_settings_row(db: AsyncSession) -> EmailSettings:
     return row
 
 
+DEFAULT_SIGNATURE = "Warm regards,\nThe Skyward Airlines Team"
+
+
 class EffectiveSettings:
-    def __init__(self, *, host, port, user, password, use_tls, from_email, from_name, logo_url, brand_color):
+    def __init__(self, *, host, port, user, password, use_tls, from_email, from_name, logo_url, brand_color, signature):
         self.host = host
         self.port = port
         self.user = user
@@ -29,6 +32,7 @@ class EffectiveSettings:
         self.from_name = from_name
         self.logo_url = logo_url
         self.brand_color = brand_color
+        self.signature = signature
 
     @property
     def smtp_configured(self) -> bool:
@@ -47,4 +51,5 @@ async def get_effective_settings(db: AsyncSession) -> EffectiveSettings:
         from_name=row.from_name or env_settings.SMTP_FROM_NAME,
         logo_url=row.logo_url or f"{env_settings.PUBLIC_BASE_URL}/brand/skyward-logo.png",
         brand_color=row.brand_color or "#023f57",
+        signature=row.signature if row.signature is not None else DEFAULT_SIGNATURE,
     )

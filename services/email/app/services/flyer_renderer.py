@@ -46,6 +46,7 @@ def render_campaign_html(
     cta_url: str,
     logo_url: str,
     unsubscribe_url: str | None = None,
+    signature: str | None = None,
 ) -> str:
     banner = (
         f'<img src="{banner_image_url}" alt="" width="600" '
@@ -84,6 +85,7 @@ def render_campaign_html(
                     </td>
                   </tr>
                 </table>
+                {f'<p style="margin:18px 0 0;color:{SW_MUTED};font-size:13.5px;line-height:1.6;white-space:pre-line;">{signature}</p>' if signature else ''}
               </td>
             </tr>
             <tr>

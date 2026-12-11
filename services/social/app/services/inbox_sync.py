@@ -56,6 +56,8 @@ async def sync_all() -> dict:
                     platform=conn.platform, external_id=external_id, kind="dm",
                     author_name=msg.get("author_name") or "Unknown", message=msg["text"],
                     is_lead=classification["is_lead"],
+                    profile_username=conn.profile_username,
+                    recipient_id=msg.get("recipient_id"),
                 )
 
                 if classification["is_lead"]:
@@ -97,5 +99,6 @@ def _flatten_dms(data: dict) -> list[dict]:
                 "text": m.get("text") or m.get("message") or "",
                 "author_name": convo.get("participant_name") or convo.get("username"),
                 "author_handle": convo.get("username"),
+                "recipient_id": str(convo.get("participant_id") or convo.get("id") or ""),
             })
     return out

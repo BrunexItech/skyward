@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.deps import CurrentUser, require_permission
 from app.db import get_db
 from app.models.whatsapp import CONNECTION_ROW_ID, WhatsAppConnection, WhatsAppMessage
-from app.schemas.messaging import WhatsAppMessageOut, WhatsAppStatusOut
+from app.schemas.messaging import WhatsAppMessageOut, WhatsAppReplyIn, WhatsAppStatusOut
 from app.services import whatsapp_worker_client
 
 router = APIRouter(prefix="/messaging/whatsapp", tags=["messaging-whatsapp"])
@@ -77,6 +77,28 @@ async def wa_inbox(
         await db.execute(select(WhatsAppMessage).order_by(WhatsAppMessage.occurred_at.desc()).limit(limit))
     ).scalars().all()
     return rows
+
+
+@router.post("/reply", response_model=WhatsAppMessageOut)
+async def wa_reply(
+    body: WhatsAppReplyIn,
+    db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("messaging:write")),
+):
+    try:
+        await whatsapp_worker_client.send_message(body.contact_jid, body.body)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Could not send: {exc}")
+    msg = WhatsAppMessage(
+        contact_jid=body.contact_jid,
+        direction="out",
+        body=body.body,
+        occurred_at=datetime.now(timezone.utc),
+    )
+    db.add(msg)
+    await db.commit()
+    await db.refresh(msg)
+    return msg
 
 
 # ---- webhooks called by the Node worker, not staff — shared-secret auth ----

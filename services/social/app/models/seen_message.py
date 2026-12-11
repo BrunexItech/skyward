@@ -17,5 +17,10 @@ class SeenMessage(BaseModel):
     message = Column(Text, nullable=True)
     is_lead = Column(Boolean, nullable=False, default=False)
     ingested = Column(Boolean, nullable=False, default=False)
+    profile_username = Column(String(255), nullable=True)  # which connected profile this came in on, needed to reply
+    recipient_id = Column(String(255), nullable=True)  # DM participant id to reply to (dm_send's recipient_id)
+    post_id = Column(String(255), nullable=True)  # which post this comment was on, needed to reply
+    replied = Column(Boolean, nullable=False, default=False)
+    replied_message = Column(Text, nullable=True)
 
     __table_args__ = (UniqueConstraint("platform", "external_id", name="uq_social_seen_platform_external"),)

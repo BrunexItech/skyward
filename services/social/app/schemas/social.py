@@ -79,4 +79,13 @@ class SeenMessageOut(BaseModel):
     message: str | None = None
     is_lead: bool
     ingested: bool
+    profile_username: str | None = None
+    recipient_id: str | None = None
+    post_id: str | None = None
+    replied: bool
+    replied_message: str | None = None
     created_at: datetime
+
+
+class InboxReplyIn(BaseModel):
+    message: str

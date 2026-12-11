@@ -157,5 +157,20 @@ class UploadPostClient:
     async def dm_conversations(self, user: str, platform: str = "instagram") -> dict:
         return await self._request("GET", "/dms/conversations", params={"user": user, "platform": PLATFORM_MAP.get(platform, platform)})
 
+    async def create_comment(
+        self, platform: str, user: str, message: str, *, post_id: str | None = None, comment_id: str | None = None,
+    ) -> dict:
+        body: dict = {"platform": PLATFORM_MAP.get(platform, platform), "user": user, "message": message}
+        if comment_id:
+            body["comment_id"] = comment_id
+        if post_id:
+            body["post_id"] = post_id
+        return await self._request("POST", "/comments/create", json=body)
+
+    async def dm_send(self, user: str, recipient_id: str, message: str, platform: str = "instagram") -> dict:
+        return await self._request(
+            "POST", "/dms/send", json={"platform": PLATFORM_MAP.get(platform, platform), "user": user, "recipient_id": recipient_id, "message": message},
+        )
+
 
 upload_post_client = UploadPostClient()

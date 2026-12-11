@@ -22,6 +22,7 @@ async def _to_out(db: AsyncSession, row: EmailSettings) -> EmailSettingsOut:
         from_name=row.from_name,
         logo_url=row.logo_url,
         brand_color=row.brand_color,
+        signature=effective.signature,
         smtp_configured=effective.smtp_configured,
     )
 

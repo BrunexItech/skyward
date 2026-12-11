@@ -148,6 +148,8 @@ export const socialApi = {
     request<any>(SOCIAL_BASE, `/social/analytics?profile_username=${encodeURIComponent(profileUsername)}`),
   triggerInboxSync: () => request<any>(SOCIAL_BASE, "/social/inbox/sync", { method: "POST" }),
   listInbox: (limit = 30) => request<any[]>(SOCIAL_BASE, `/social/inbox?limit=${limit}`),
+  replyToInbox: (messageId: string, message: string) =>
+    request<any>(SOCIAL_BASE, `/social/inbox/${messageId}/reply`, { method: "POST", body: JSON.stringify({ message }) }),
 };
 
 export const emailApi = {
@@ -178,6 +180,8 @@ export const messagingApi = {
   waConnect: () => request<any>(MESSAGING_BASE, "/messaging/whatsapp/connect", { method: "POST" }),
   waDisconnect: () => request<void>(MESSAGING_BASE, "/messaging/whatsapp/connect", { method: "DELETE" }),
   waInbox: (limit = 30) => request<any[]>(MESSAGING_BASE, `/messaging/whatsapp/inbox?limit=${limit}`),
+  waReply: (contact_jid: string, body: string) =>
+    request<any>(MESSAGING_BASE, "/messaging/whatsapp/reply", { method: "POST", body: JSON.stringify({ contact_jid, body }) }),
 };
 
 export const phoneBookApi = {

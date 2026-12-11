@@ -13,7 +13,7 @@ from app.models.connection import ConnectionStatus, SocialConnection
 from app.models.post import Post, PostKind, PostStatus
 from app.models.seen_message import SeenMessage
 from app.schemas.social import (
-    AnalyticsOut, ConnectionOut, ConnectRequest, ConnectResponse, InboxSyncResult,
+    AnalyticsOut, ConnectionOut, ConnectRequest, ConnectResponse, InboxReplyIn, InboxSyncResult,
     MediaUploadOut, PostCreate, PostOut, SeenMessageOut,
 )
 from app.services import inbox_sync
@@ -263,3 +263,33 @@ async def list_inbox(
         await db.execute(select(SeenMessage).order_by(SeenMessage.created_at.desc()).limit(min(limit, 100)))
     ).scalars().all()
     return rows
+
+
+@router.post("/inbox/{message_id}/reply", response_model=SeenMessageOut)
+async def reply_to_inbox_message(
+    message_id: str, body: InboxReplyIn, db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("social:write")),
+):
+    row = await db.get(SeenMessage, message_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
+    if not upload_post_client.is_configured:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Upload Post is not configured")
+    if not row.profile_username:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This message has no connected profile to reply from")
+    try:
+        if row.kind == "dm":
+            if not row.recipient_id:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "This conversation has no recipient id to reply to")
+            await upload_post_client.dm_send(row.profile_username, row.recipient_id, body.message, platform=row.platform)
+        else:
+            await upload_post_client.create_comment(
+                row.platform, row.profile_username, body.message, post_id=row.post_id, comment_id=row.external_id,
+            )
+    except UploadPostError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Upload Post error: {exc}")
+    row.replied = True
+    row.replied_message = body.message
+    await db.commit()
+    await db.refresh(row)
+    return row

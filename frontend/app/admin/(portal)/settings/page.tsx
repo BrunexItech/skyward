@@ -17,6 +17,7 @@ type FormState = {
   from_name: string;
   logo_url: string;
   brand_color: string;
+  signature: string;
 };
 
 const EMPTY: FormState = {
@@ -29,6 +30,7 @@ const EMPTY: FormState = {
   from_name: "",
   logo_url: "",
   brand_color: "#023f57",
+  signature: "",
 };
 
 type MessagingFormState = {
@@ -106,6 +108,7 @@ export default function AdminSettingsPage() {
       from_name: data.from_name || "",
       logo_url: data.logo_url || "",
       brand_color: data.brand_color || "#023f57",
+      signature: data.signature ?? "Warm regards,\nThe Skyward Airlines Team",
     });
   }, [data]);
 
@@ -123,6 +126,7 @@ export default function AdminSettingsPage() {
         from_name: form.from_name,
         logo_url: form.logo_url,
         brand_color: form.brand_color,
+        signature: form.signature,
       };
       if (form.smtp_password) body.smtp_password = form.smtp_password;
       await emailApi.updateSettings(body);
@@ -335,6 +339,16 @@ export default function AdminSettingsPage() {
             </div>
           </label>
         </div>
+        <label className="mt-3 flex flex-col gap-1 text-[12.5px] text-[color:var(--sw-muted)]">
+          Email sign-off (added automatically at the end of every campaign)
+          <textarea
+            className="sw-input min-h-[70px] resize-y"
+            placeholder={"Warm regards,\nThe Skyward Airlines Team"}
+            value={form.signature}
+            onChange={(e) => set("signature", e.target.value)}
+          />
+          <span className="text-[11px] text-[color:var(--sw-muted)]/70">Leave blank to send with no sign-off.</span>
+        </label>
       </div>
 
       <div className="flex justify-end">

@@ -101,3 +101,8 @@ class WhatsAppMessageOut(BaseModel):
     direction: str
     body: str
     occurred_at: datetime | None = None
+
+
+class WhatsAppReplyIn(BaseModel):
+    contact_jid: str
+    body: str

@@ -155,7 +155,7 @@ async def _run_send(campaign_id: str, body: dict, recipients: list[dict]) -> Non
                 body_html=body.get("body_html"), banner_image_url=body.get("banner_image_url"),
                 promo_route=body.get("promo_route"), promo_price=body.get("promo_price"),
                 travel_window=body.get("travel_window"), cta_label=body["cta_label"], cta_url=body["cta_url"],
-                logo_url=logo_url, unsubscribe_url=unsub,
+                logo_url=logo_url, unsubscribe_url=unsub, signature=effective.signature,
             )
             items.append((r["email"], body["subject"], html, unsub))
             rows_in_order.append(row)

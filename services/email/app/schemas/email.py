@@ -91,6 +91,7 @@ class EmailSettingsOut(BaseModel):
     from_name: str | None = None
     logo_url: str | None = None
     brand_color: str | None = None
+    signature: str | None = None
     smtp_configured: bool
 
 
@@ -104,3 +105,4 @@ class EmailSettingsUpdate(BaseModel):
     from_name: str | None = None
     logo_url: str | None = None
     brand_color: str | None = None
+    signature: str | None = None
