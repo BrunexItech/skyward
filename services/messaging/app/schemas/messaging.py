@@ -31,6 +31,11 @@ class CampaignCreate(BaseModel):
     name: str
     body: str
     segment: SegmentFilter = SegmentFilter()
+    # Alternative recipient source to a CRM segment: send straight to saved
+    # phone book contacts instead. WhatsApp only — these contacts aren't
+    # necessarily tracked CRM passengers, so there's no "stop texting them"
+    # consent trail the way there is for CRM-sourced SMS.
+    phone_book_ids: list[str] = []
 
 
 class CampaignOut(BaseModel):

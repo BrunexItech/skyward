@@ -54,6 +54,7 @@ class MessagingSend(BaseModel):
 
     campaign_id = Column(String(36), nullable=False, index=True)
     passenger_id = Column(String(36), nullable=True, index=True)
+    phone_book_contact_id = Column(String(36), nullable=True, index=True)
     recipient_name = Column(String(255), nullable=True)
     recipient_phone = Column(String(32), nullable=False)
     provider = Column(String(40), nullable=True)

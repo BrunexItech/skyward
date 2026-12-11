@@ -179,3 +179,18 @@ export const messagingApi = {
   waDisconnect: () => request<void>(MESSAGING_BASE, "/messaging/whatsapp/connect", { method: "DELETE" }),
   waInbox: (limit = 30) => request<any[]>(MESSAGING_BASE, `/messaging/whatsapp/inbox?limit=${limit}`),
 };
+
+export const phoneBookApi = {
+  list: () => request<any[]>(MESSAGING_BASE, "/messaging/phonebooks"),
+  create: (body: { name: string; description?: string }) =>
+    request<any>(MESSAGING_BASE, "/messaging/phonebooks", { method: "POST", body: JSON.stringify(body) }),
+  get: (id: string) => request<any>(MESSAGING_BASE, `/messaging/phonebooks/${id}`),
+  update: (id: string, body: { name?: string; description?: string }) =>
+    request<any>(MESSAGING_BASE, `/messaging/phonebooks/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  remove: (id: string) => request<any>(MESSAGING_BASE, `/messaging/phonebooks/${id}`, { method: "DELETE" }),
+  addContacts: (id: string, contacts: { phone: string; name?: string }[]) =>
+    request<any>(MESSAGING_BASE, `/messaging/phonebooks/${id}/contacts`, { method: "POST", body: JSON.stringify({ contacts }) }),
+  removeContact: (id: string, contactId: string) =>
+    request<any>(MESSAGING_BASE, `/messaging/phonebooks/${id}/contacts/${contactId}`, { method: "DELETE" }),
+  importCsv: (id: string, file: File) => uploadFile<any>(MESSAGING_BASE, `/messaging/phonebooks/${id}/import`, file),
+};

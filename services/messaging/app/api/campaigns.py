@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.deps import CurrentUser, require_permission
 from app.db import AsyncSessionLocal, get_db
 from app.models.campaign import CampaignStatus, Channel, MessagingCampaign, MessagingSend
+from app.models.phone_book import PhoneBookContact
 from app.schemas.messaging import CampaignCreate, CampaignOut, CampaignSendOut, SegmentFilter, SegmentPreviewOut
 from app.services import crm_client, provider
 from app.services.settings_service import EffectiveSettings, get_effective_settings
@@ -86,17 +87,37 @@ async def create_campaign(
     if body.channel not in ("whatsapp", "sms"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "channel must be 'whatsapp' or 'sms'")
 
-    auth_header = request.headers.get("Authorization", "")
-    segment_data = await crm_client.resolve_segment(auth_header, body.segment.model_dump())
-    recipients = segment_data["recipients"]
-    if not recipients:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No passengers match this segment (with a known phone number)")
+    from_phone_book = bool(body.phone_book_ids)
+    if from_phone_book and body.channel != "whatsapp":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Phone book contacts can only be messaged over WhatsApp")
+
+    if from_phone_book:
+        contacts = (
+            await db.execute(select(PhoneBookContact).where(PhoneBookContact.phone_book_id.in_(body.phone_book_ids)))
+        ).scalars().all()
+        seen_phones: set[str] = set()
+        recipients = []
+        for c in contacts:
+            if c.phone in seen_phones:
+                continue
+            seen_phones.add(c.phone)
+            recipients.append({"id": c.id, "name": c.name or c.phone, "phone": c.phone})
+        if not recipients:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Selected phone book(s) have no contacts")
+    else:
+        auth_header = request.headers.get("Authorization", "")
+        segment_data = await crm_client.resolve_segment(auth_header, body.segment.model_dump())
+        recipients = segment_data["recipients"]
+        if not recipients:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "No passengers match this segment (with a known phone number)")
+
     if len(recipients) > settings.MAX_RECIPIENTS_PER_SEND:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Segment too large ({len(recipients)}); max {settings.MAX_RECIPIENTS_PER_SEND} per send")
 
     campaign = MessagingCampaign(
         channel=Channel(body.channel), name=body.name, body=body.body,
-        segment_filters=body.segment.model_dump(), status=CampaignStatus.SENDING,
+        segment_filters={"phone_book_ids": body.phone_book_ids} if from_phone_book else body.segment.model_dump(),
+        status=CampaignStatus.SENDING,
         recipient_count=len(recipients), created_by_id=user.id, created_by_name=user.email,
     )
     db.add(campaign)
@@ -105,7 +126,12 @@ async def create_campaign(
 
     for r in recipients:
         phone = provider.normalize_phone(r["phone"]) or r["phone"]
-        db.add(MessagingSend(campaign_id=campaign_id, passenger_id=r["id"], recipient_name=r["name"], recipient_phone=phone))
+        send = MessagingSend(campaign_id=campaign_id, recipient_name=r["name"], recipient_phone=phone)
+        if from_phone_book:
+            send.phone_book_contact_id = r["id"]
+        else:
+            send.passenger_id = r["id"]
+        db.add(send)
     await db.commit()
     await db.refresh(campaign)
 
@@ -118,10 +144,10 @@ async def _run_send(campaign_id: str, channel: str, body: str, recipients: list[
     async with AsyncSessionLocal() as db:
         effective = await get_effective_settings(db)
         send_rows = (await db.execute(select(MessagingSend).where(MessagingSend.campaign_id == campaign_id))).scalars().all()
-        send_by_passenger = {row.passenger_id: row for row in send_rows}
+        send_by_recipient = {(row.passenger_id or row.phone_book_contact_id): row for row in send_rows}
 
         for r in recipients:
-            row = send_by_passenger.get(r["id"])
+            row = send_by_recipient.get(r["id"])
             if row is None:
                 continue
             phone = provider.normalize_phone(r["phone"]) or r["phone"]
