@@ -83,17 +83,7 @@ export function SegmentBuilder({ segment, onChange }: { segment: Segment; onChan
             {preview.with_email === 0 ? (
               <p className="mt-2 text-[12.5px] text-[color:var(--sw-red)]">No one with an email matches this segment yet. Sending is disabled.</p>
             ) : (
-              <div className="mt-3 divide-y divide-white/10">
-                {preview.sample.slice(0, 5).map((r: any) => (
-                  <div key={r.id} className="flex items-center justify-between py-1.5 text-[12.5px]">
-                    <span>{r.name}</span>
-                    <span className="text-[color:var(--sw-muted)]">{r.email}</span>
-                  </div>
-                ))}
-                {preview.with_email > 5 && (
-                  <div className="pt-1.5 text-[12px] text-[color:var(--sw-muted)]">and {preview.with_email - 5} more...</div>
-                )}
-              </div>
+              <p className="mt-2 text-[12px] text-[color:var(--sw-muted)]">See exactly who in the Recipients panel on the right.</p>
             )}
           </>
         )}

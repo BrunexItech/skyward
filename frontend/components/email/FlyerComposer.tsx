@@ -5,8 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Send } from "lucide-react";
 import toast from "react-hot-toast";
 import { crmApi, emailApi } from "@/lib/api";
+import { CampaignHistory } from "./CampaignHistory";
 import { FlyerPreview } from "./FlyerPreview";
 import { ManualRecipients, type ManualRecipient } from "./ManualRecipients";
+import { RecipientsPreview } from "./RecipientsPreview";
 import { SegmentBuilder, type Segment } from "./SegmentBuilder";
 
 export function FlyerComposer() {
@@ -207,14 +209,18 @@ export function FlyerComposer() {
         </button>
       </div>
 
-      <div className="lg:sticky lg:top-5 lg:self-start">
-        <p className="sw-label">Live preview</p>
-        <FlyerPreview
-          data={{
-            headline, subheading, bodyText, bannerImageUrl: bannerUrl,
-            promoRoute, promoPrice, travelWindow, ctaLabel,
-          }}
-        />
+      <div className="flex flex-col gap-4 lg:sticky lg:top-5 lg:max-h-[calc(100vh-2.5rem)] lg:self-start lg:overflow-y-auto">
+        <div>
+          <p className="sw-label">Live preview</p>
+          <FlyerPreview
+            data={{
+              headline, subheading, bodyText, bannerImageUrl: bannerUrl,
+              promoRoute, promoPrice, travelWindow, ctaLabel,
+            }}
+          />
+        </div>
+        <RecipientsPreview source={recipientSource} segment={segment} manualRecipients={manualRecipients} />
+        <CampaignHistory />
       </div>
     </div>
   );

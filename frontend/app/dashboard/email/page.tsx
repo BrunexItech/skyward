@@ -3,7 +3,6 @@
 import { Mail } from "lucide-react";
 import { EmailStats } from "@/components/email/EmailStats";
 import { FlyerComposer } from "@/components/email/FlyerComposer";
-import { CampaignHistory } from "@/components/email/CampaignHistory";
 
 export default function EmailPage() {
   return (
@@ -19,7 +18,6 @@ export default function EmailPage() {
 
       <EmailStats />
       <FlyerComposer />
-      <CampaignHistory />
     </div>
   );
 }
