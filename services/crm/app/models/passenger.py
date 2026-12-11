@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Column, Date, Enum, ForeignKey, Index, JSON, String, Text
+from sqlalchemy import Boolean, Column, Date, Enum, ForeignKey, Index, JSON, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.base import BaseModel
@@ -67,6 +67,12 @@ class Passenger(BaseModel):
     custom_fields = Column(JSON, default=dict, nullable=False)
 
     ai_summary = Column(Text, nullable=True)
+
+    # Set when the passenger clicks "unsubscribe" on a campaign email.
+    # Honored by audience_segment, which excludes opted-out passengers from
+    # every email send — regardless of segment filters — so a bulk send can
+    # never legally/accidentally re-contact someone who opted out.
+    email_opt_out = Column(Boolean, nullable=False, default=False)
 
     owner_id = Column(String(36), nullable=True, index=True)  # auth-service User.id (no FK — different DB)
 

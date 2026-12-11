@@ -18,3 +18,15 @@ async def resolve_segment(auth_header: str, filters: dict) -> dict:
         )
     resp.raise_for_status()
     return resp.json()
+
+
+async def opt_out_passenger(passenger_id: str) -> None:
+    """Server-to-server call made when someone clicks "unsubscribe" in a
+    campaign email — authenticated the same way the social service's lead
+    ingest is, since there's no staff JWT behind an email click."""
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post(
+            f"{settings.CRM_BASE_URL}/crm/passengers/{passenger_id}/opt-out",
+            headers={"X-Ingest-Token": settings.LEAD_INGEST_TOKEN},
+        )
+    resp.raise_for_status()

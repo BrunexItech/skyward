@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,8 +16,9 @@ from app.schemas.email import (
 )
 from app.services import crm_client
 from app.services.flyer_renderer import render_campaign_html
-from app.services.sender import SmtpNotConfigured, send_one
+from app.services.sender import SmtpNotConfigured, send_batch
 from app.services.settings_service import get_effective_settings
+from app.services.unsubscribe import unsubscribe_url as make_unsubscribe_url, verify_token
 
 router = APIRouter(prefix="/email", tags=["email"])
 
@@ -141,36 +143,44 @@ async def _run_send(campaign_id: str, body: dict, recipients: list[dict]) -> Non
         ).scalars().all()
         send_by_passenger = {row.passenger_id: row for row in send_rows}
 
+        items: list[tuple[str, str, str, str | None]] = []
+        rows_in_order: list[EmailSend] = []
         for r in recipients:
             row = send_by_passenger.get(r["id"])
             if row is None:
                 continue
+            unsub = make_unsubscribe_url(r["id"])
             html = render_campaign_html(
                 recipient_name=r["name"], headline=body["headline"], subheading=body.get("subheading"),
                 body_html=body.get("body_html"), banner_image_url=body.get("banner_image_url"),
                 promo_route=body.get("promo_route"), promo_price=body.get("promo_price"),
                 travel_window=body.get("travel_window"), cta_label=body["cta_label"], cta_url=body["cta_url"],
-                logo_url=logo_url,
+                logo_url=logo_url, unsubscribe_url=unsub,
             )
-            try:
-                await send_one(
-                    r["email"], body["subject"], html,
-                    host=effective.host, port=effective.port, user=effective.user,
-                    password=effective.password, use_tls=effective.use_tls,
-                    from_email=effective.from_email, from_name=effective.from_name,
-                )
-                row.status = "sent"
-                row.sent_at = datetime.now(timezone.utc)
-                sent += 1
-            except SmtpNotConfigured as exc:
+            items.append((r["email"], body["subject"], html, unsub))
+            rows_in_order.append(row)
+
+        try:
+            results = await send_batch(
+                items, host=effective.host, port=effective.port, user=effective.user,
+                password=effective.password, use_tls=effective.use_tls,
+                from_email=effective.from_email, from_name=effective.from_name,
+            )
+            for row, (_, error) in zip(rows_in_order, results):
+                if error is None:
+                    row.status = "sent"
+                    row.sent_at = datetime.now(timezone.utc)
+                    sent += 1
+                else:
+                    row.status = "failed"
+                    row.error = str(error)[:500]
+                    failed += 1
+        except SmtpNotConfigured as exc:
+            for row in rows_in_order:
                 row.status = "failed"
                 row.error = str(exc)
-                failed += 1
-            except Exception as exc:  # noqa: BLE001 — one bad recipient must not kill the batch
-                row.status = "failed"
-                row.error = str(exc)[:500]
-                failed += 1
-            await db.flush()
+            failed = len(rows_in_order)
+        await db.flush()
 
         campaign = (await db.execute(select(EmailCampaign).where(EmailCampaign.id == campaign_id))).scalar_one_or_none()
         if campaign is not None:
@@ -181,3 +191,22 @@ async def _run_send(campaign_id: str, body: dict, recipients: list[dict]) -> Non
             if failed and not campaign.last_error:
                 campaign.last_error = f"{failed} recipient(s) failed — see per-recipient errors"
         await db.commit()
+
+
+@router.get("/unsubscribe", response_class=HTMLResponse)
+async def unsubscribe(pid: str, token: str):
+    """Public, unauthenticated — this is the link a passenger clicks from
+    their inbox. Token-verified instead of JWT-gated since there's no staff
+    session behind it."""
+    if not verify_token(pid, token):
+        return HTMLResponse("<p style='font-family:sans-serif;padding:2rem;'>This unsubscribe link is invalid.</p>", status_code=400)
+    try:
+        await crm_client.opt_out_passenger(pid)
+    except Exception:  # noqa: BLE001 — show the passenger a clean page either way
+        pass
+    return HTMLResponse(
+        "<div style='font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:420px;margin:4rem auto;text-align:center;"
+        "color:#0f2630;'><h2 style='color:#023f57;'>You've been unsubscribed</h2>"
+        "<p style='color:#5b7480;'>You won't receive further marketing emails from Skyward Airlines. "
+        "You may still receive essential booking/transactional messages.</p></div>"
+    )

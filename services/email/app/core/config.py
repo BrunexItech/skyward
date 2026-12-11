@@ -35,7 +35,11 @@ class Settings(BaseSettings):
     PUBLIC_BASE_URL: str = "http://localhost:8080"
     UPLOAD_DIR: str = "/app/uploads"
 
-    MAX_RECIPIENTS_PER_SEND: int = 2000
+    # A safety ceiling against fat-fingering a segment filter, not a real
+    # business limit — raise it (or pass MAX_RECIPIENTS_PER_SEND in .env) if
+    # a single campaign's audience ever needs to be bigger than this. The
+    # actual sending limit is whatever your SMTP provider allows per day.
+    MAX_RECIPIENTS_PER_SEND: int = 20000
 
     ALLOWED_ORIGINS: list[str] = ["*"]
 

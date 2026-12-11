@@ -1,10 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.core.deps import CurrentUser, require_permission
 from app.db import get_db
 from app.models.booking_interest import BookingInterest, BookingStatus
@@ -18,6 +19,14 @@ from app.schemas.crm import (
 )
 
 router = APIRouter(prefix="/crm", tags=["crm"])
+
+
+def _verify_internal_token(x_ingest_token: str | None = Header(default=None)):
+    """Same shared-secret pattern as /crm/leads/ingest — lets another
+    service (here, the email service acting on an unsubscribe click) write
+    to the CRM without a staff JWT."""
+    if x_ingest_token != settings.LEAD_INGEST_TOKEN:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid internal token")
 
 
 @router.get("/routes")
@@ -59,11 +68,15 @@ async def audience_segment(
         )
         for p in rows
     ]
+    opted_out_ids = {p.id for p in rows if p.email_opt_out}
     with_email = [r for r in recipients if r.email]
     with_phone = [r for r in recipients if r.phone]
     matched = recipients
     if require_email:
-        matched = [r for r in matched if r.email]
+        # Opted-out passengers are never emailed, regardless of segment —
+        # this is the only place that needs to check it, since every
+        # email send resolves its recipients through this endpoint.
+        matched = [r for r in matched if r.email and r.id not in opted_out_ids]
     if require_phone:
         matched = [r for r in matched if r.phone]
     return SegmentSummary(
@@ -184,6 +197,18 @@ async def update_passenger(
     await db.commit()
     await db.refresh(passenger, attribute_names=["bookings"])
     return passenger
+
+
+@router.post("/passengers/{passenger_id}/opt-out", dependencies=[Depends(_verify_internal_token)])
+async def opt_out_passenger(passenger_id: str, db: AsyncSession = Depends(get_db)):
+    """Called server-to-server by the email service when a passenger clicks
+    the unsubscribe link in a campaign email — no staff JWT involved."""
+    passenger = (await db.execute(select(Passenger).where(Passenger.id == passenger_id))).scalar_one_or_none()
+    if passenger is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Passenger not found")
+    passenger.email_opt_out = True
+    await db.commit()
+    return {"ok": True}
 
 
 # ---- bookings --------------------------------------------------------

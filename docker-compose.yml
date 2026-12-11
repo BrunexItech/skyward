@@ -88,6 +88,7 @@ services:
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@skywardairlines.co.ke}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Skyward Airlines}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      MAX_RECIPIENTS_PER_SEND: ${MAX_RECIPIENTS_PER_SEND:-20000}
       ALLOWED_ORIGINS: '["*"]'
     volumes:
       - ./secrets:/app/secrets:ro

@@ -45,6 +45,7 @@ def render_campaign_html(
     cta_label: str,
     cta_url: str,
     logo_url: str,
+    unsubscribe_url: str | None = None,
 ) -> str:
     banner = (
         f'<img src="{banner_image_url}" alt="" width="600" '
@@ -90,6 +91,7 @@ def render_campaign_html(
                 <p style="margin:0;color:{SW_MUTED};font-size:12px;line-height:1.6;">
                   Skyward Airlines &middot; Wilson Airport, Nairobi &middot; skywardairlines.com<br />
                   You're receiving this because of your relationship with Skyward Airlines.
+                  {f' <a href="{unsubscribe_url}" style="color:{SW_MUTED};text-decoration:underline;">Unsubscribe</a>' if unsubscribe_url else ''}
                 </p>
               </td>
             </tr>
