@@ -35,6 +35,7 @@ class PostCreate(BaseModel):
     media_type: str | None = None  # Instagram-only: "STORIES" to post as a story instead of feed/REELS
     scheduled_at: datetime | None = None
     save_as_draft: bool = False  # true: just save it, never calls Upload Post
+    campaign_id: str | None = None
 
 
 class PostOut(BaseModel):
@@ -50,6 +51,38 @@ class PostOut(BaseModel):
     published_at: datetime | None = None
     per_platform_result: dict
     error: str | None = None
+    created_by_name: str | None = None
+    campaign_id: str | None = None
+    created_at: datetime
+
+
+class CampaignCreate(BaseModel):
+    name: str
+    objective: str = "awareness"  # awareness | engagement | conversions | traffic
+    channels: list[str] = []
+    target_areas: list[str] = []
+    brief: str | None = None
+    budget: float | None = None
+    goal_metric: str = "reach"  # reach | engagement | posts | followers
+    target: int | None = None
+
+
+class CampaignUpdate(BaseModel):
+    status: str | None = None  # active | paused | completed
+
+
+class CampaignOut(BaseModel):
+    id: str
+    name: str
+    objective: str
+    channels: list[str]
+    target_areas: list[str]
+    brief: str | None = None
+    budget: float | None = None
+    goal_metric: str
+    target: int | None = None
+    status: str
+    posts_count: int = 0
     created_by_name: str | None = None
     created_at: datetime
 

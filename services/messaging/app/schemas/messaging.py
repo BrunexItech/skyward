@@ -36,6 +36,9 @@ class CampaignCreate(BaseModel):
     # necessarily tracked CRM passengers, so there's no "stop texting them"
     # consent trail the way there is for CRM-sourced SMS.
     phone_book_ids: list[str] = []
+    # Ad-hoc numbers typed in, pasted, or parsed from an uploaded CSV — no
+    # CRM/phone-book record backs these, so sends track by phone only.
+    extra_numbers: list[str] = []
 
 
 class CampaignOut(BaseModel):

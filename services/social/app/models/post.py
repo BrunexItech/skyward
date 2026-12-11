@@ -44,6 +44,7 @@ class Post(BaseModel):
 
     created_by_id = Column(String(36), nullable=True, index=True)
     created_by_name = Column(String(255), nullable=True)
+    campaign_id = Column(String(36), nullable=True, index=True)
 
     def __repr__(self) -> str:
         return f"<Post {self.kind} | {self.status}>"

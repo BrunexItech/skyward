@@ -64,9 +64,20 @@ export function WhatsAppConnect() {
 
       <div className="mt-4">
         {connected ? (
-          <button className="sw-btn-secondary flex items-center gap-2" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
-            <LogOut size={14} /> Disconnect
-          </button>
+          <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/15">
+                <CheckCircle2 size={14} className="text-emerald-400" />
+              </span>
+              <div>
+                <div className="text-[13px] font-medium text-emerald-300">Connected</div>
+                <div className="text-[12px] text-[color:var(--sw-muted)]">{status?.phone}</div>
+              </div>
+            </div>
+            <button className="flex items-center gap-1.5 text-[12px] font-medium text-[color:var(--sw-muted)] hover:text-[color:var(--sw-red)]" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
+              <LogOut size={13} /> Disconnect
+            </button>
+          </div>
         ) : status?.status === "qr" && status.qr ? (
           <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-6 sm:flex-row sm:items-start sm:gap-6">
             <div className="relative shrink-0">

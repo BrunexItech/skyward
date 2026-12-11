@@ -30,6 +30,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       children: [
         { href: "/dashboard/social", label: "Composer" },
         { href: "/dashboard/social/inbox", label: "Inbox" },
+        { href: "/dashboard/social/campaigns", label: "Campaigns" },
       ],
     });
   }

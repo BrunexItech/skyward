@@ -88,10 +88,22 @@ async def create_campaign(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "channel must be 'whatsapp' or 'sms'")
 
     from_phone_book = bool(body.phone_book_ids)
+    from_manual = bool(body.extra_numbers)
     if from_phone_book and body.channel != "whatsapp":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Phone book contacts can only be messaged over WhatsApp")
 
-    if from_phone_book:
+    if from_manual:
+        seen_phones: set[str] = set()
+        recipients = []
+        for raw in body.extra_numbers:
+            phone = provider.normalize_phone(raw) or raw.strip()
+            if not phone or phone in seen_phones:
+                continue
+            seen_phones.add(phone)
+            recipients.append({"id": None, "name": phone, "phone": phone})
+        if not recipients:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "No valid phone numbers were given")
+    elif from_phone_book:
         contacts = (
             await db.execute(select(PhoneBookContact).where(PhoneBookContact.phone_book_id.in_(body.phone_book_ids)))
         ).scalars().all()
@@ -116,7 +128,11 @@ async def create_campaign(
 
     campaign = MessagingCampaign(
         channel=Channel(body.channel), name=body.name, body=body.body,
-        segment_filters={"phone_book_ids": body.phone_book_ids} if from_phone_book else body.segment.model_dump(),
+        segment_filters=(
+            {"extra_numbers": True} if from_manual
+            else {"phone_book_ids": body.phone_book_ids} if from_phone_book
+            else body.segment.model_dump()
+        ),
         status=CampaignStatus.SENDING,
         recipient_count=len(recipients), created_by_id=user.id, created_by_name=user.email,
     )

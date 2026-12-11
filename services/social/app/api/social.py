@@ -3,18 +3,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.deps import CurrentUser, require_permission
 from app.db import get_db
+from app.models.campaign import Campaign
 from app.models.connection import ConnectionStatus, SocialConnection
 from app.models.post import Post, PostKind, PostStatus
 from app.models.seen_message import SeenMessage
 from app.schemas.social import (
-    AnalyticsOut, ConnectionOut, ConnectRequest, ConnectResponse, InboxReplyIn, InboxSyncResult,
-    MediaUploadOut, PostCreate, PostOut, SeenMessageOut,
+    AnalyticsOut, CampaignCreate, CampaignOut, CampaignUpdate, ConnectionOut, ConnectRequest, ConnectResponse,
+    InboxReplyIn, InboxSyncResult, MediaUploadOut, PostCreate, PostOut, SeenMessageOut,
 )
 from app.services import inbox_sync
 from app.services.upload_post_client import UploadPostError, upload_post_client
@@ -170,6 +171,7 @@ async def create_post(
             profile_username=body.profile_username, kind=kind, platforms=body.platforms,
             caption=body.caption, media_urls=body.media_urls, media_type=body.media_type, status=PostStatus.DRAFT,
             scheduled_at=body.scheduled_at, created_by_id=user.id, created_by_name=user.email,
+            campaign_id=body.campaign_id,
         )
         db.add(post)
         await db.commit()
@@ -184,6 +186,7 @@ async def create_post(
         profile_username=body.profile_username, kind=kind, platforms=body.platforms,
         caption=body.caption, media_urls=body.media_urls, media_type=body.media_type, status=PostStatus.PUBLISHING,
         scheduled_at=body.scheduled_at, created_by_id=user.id, created_by_name=user.email,
+        campaign_id=body.campaign_id,
     )
     db.add(post)
     await db.flush()
@@ -293,3 +296,65 @@ async def reply_to_inbox_message(
     await db.commit()
     await db.refresh(row)
     return row
+
+
+@router.get("/campaigns", response_model=list[CampaignOut])
+async def list_campaigns(
+    db: AsyncSession = Depends(get_db), user: CurrentUser = Depends(require_permission("social:read")),
+):
+    rows = (await db.execute(select(Campaign).order_by(Campaign.created_at.desc()))).scalars().all()
+    counts = dict(
+        (await db.execute(select(Post.campaign_id, func.count(Post.id)).group_by(Post.campaign_id))).all()
+    )
+    out = []
+    for row in rows:
+        out.append(CampaignOut(
+            id=row.id, name=row.name, objective=row.objective, channels=row.channels,
+            target_areas=row.target_areas, brief=row.brief, budget=row.budget, goal_metric=row.goal_metric,
+            target=row.target, status=row.status, posts_count=counts.get(row.id, 0),
+            created_by_name=row.created_by_name, created_at=row.created_at,
+        ))
+    return out
+
+
+@router.post("/campaigns", response_model=CampaignOut)
+async def create_campaign(
+    body: CampaignCreate, db: AsyncSession = Depends(get_db), user: CurrentUser = Depends(require_permission("social:write")),
+):
+    row = Campaign(
+        name=body.name, objective=body.objective, channels=body.channels, target_areas=body.target_areas,
+        brief=body.brief, budget=body.budget, goal_metric=body.goal_metric, target=body.target,
+        created_by_id=user.id, created_by_name=user.email,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return CampaignOut(
+        id=row.id, name=row.name, objective=row.objective, channels=row.channels, target_areas=row.target_areas,
+        brief=row.brief, budget=row.budget, goal_metric=row.goal_metric, target=row.target, status=row.status,
+        posts_count=0, created_by_name=row.created_by_name, created_at=row.created_at,
+    )
+
+
+@router.patch("/campaigns/{campaign_id}", response_model=CampaignOut)
+async def update_campaign(
+    campaign_id: str, body: CampaignUpdate, db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("social:write")),
+):
+    row = await db.get(Campaign, campaign_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Campaign not found")
+    if body.status:
+        if body.status not in ("active", "paused", "completed"):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "status must be active, paused or completed")
+        row.status = body.status
+    await db.commit()
+    await db.refresh(row)
+    posts_count = (
+        await db.execute(select(func.count(Post.id)).where(Post.campaign_id == campaign_id))
+    ).scalar_one()
+    return CampaignOut(
+        id=row.id, name=row.name, objective=row.objective, channels=row.channels, target_areas=row.target_areas,
+        brief=row.brief, budget=row.budget, goal_metric=row.goal_metric, target=row.target, status=row.status,
+        posts_count=posts_count, created_by_name=row.created_by_name, created_at=row.created_at,
+    )

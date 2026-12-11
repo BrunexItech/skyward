@@ -180,6 +180,10 @@ export const socialApi = {
   listInbox: (limit = 30) => request<any[]>(SOCIAL_BASE, `/social/inbox?limit=${limit}`),
   replyToInbox: (messageId: string, message: string) =>
     request<any>(SOCIAL_BASE, `/social/inbox/${messageId}/reply`, { method: "POST", body: JSON.stringify({ message }) }),
+  listCampaigns: () => request<any[]>(SOCIAL_BASE, "/social/campaigns"),
+  createCampaign: (body: any) => request<any>(SOCIAL_BASE, "/social/campaigns", { method: "POST", body: JSON.stringify(body) }),
+  updateCampaign: (id: string, body: { status?: string }) =>
+    request<any>(SOCIAL_BASE, `/social/campaigns/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
 };
 
 export const emailApi = {
