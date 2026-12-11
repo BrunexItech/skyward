@@ -59,6 +59,7 @@ class CampaignCreate(BaseModel):
     source: str = "segment"  # segment|manual — manual uses extra_recipients instead of resolving a CRM segment
     segment: SegmentFilter = SegmentFilter()
     extra_recipients: list[ExtraRecipientIn] = []
+    cc_emails: list[str] = []
 
 
 class CampaignOut(BaseModel):
@@ -75,6 +76,7 @@ class CampaignOut(BaseModel):
     travel_window: str | None = None
     cta_label: str
     cta_url: str
+    cc_emails: list[str] = []
     segment_filters: dict
     status: str
     recipient_count: int

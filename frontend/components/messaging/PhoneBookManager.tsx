@@ -55,6 +55,24 @@ function PhoneBookDetail({ id, onClose }: { id: string; onClose: () => void }) {
     qc.invalidateQueries({ queryKey: ["phone-books"] });
   };
 
+  const [singleName, setSingleName] = useState("");
+  const [singlePhone, setSinglePhone] = useState("");
+
+  const addSingle = useMutation({
+    mutationFn: () => phoneBookApi.addContacts(id, [{ phone: singlePhone.trim(), name: singleName.trim() || undefined }]),
+    onSuccess: (result) => {
+      refresh();
+      if (result.added > 0) {
+        setSingleName("");
+        setSinglePhone("");
+        toast.success("Contact added");
+      } else {
+        toast.error(result.skipped_invalid > 0 ? "That doesn't look like a valid phone number" : "Already in this phone book");
+      }
+    },
+    onError: (e: any) => toast.error(e.message || "Could not add contact"),
+  });
+
   const addBulk = useMutation({
     mutationFn: () => {
       const contacts = bulkText
@@ -109,7 +127,26 @@ function PhoneBookDetail({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
 
             <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
-              <label className="sw-label">Add contacts (one per line: phone, name)</label>
+              <label className="sw-label">Add a contact</label>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[140px] flex-1">
+                  <input className="sw-input" placeholder="Name" value={singleName} onChange={(e) => setSingleName(e.target.value)} />
+                </div>
+                <div className="min-w-[140px] flex-1">
+                  <input className="sw-input" placeholder="Phone number" value={singlePhone} onChange={(e) => setSinglePhone(e.target.value)} />
+                </div>
+                <button
+                  className="sw-btn-primary flex items-center gap-1.5"
+                  disabled={!singlePhone.trim() || addSingle.isPending}
+                  onClick={() => addSingle.mutate()}
+                >
+                  {addSingle.isPending ? <Spinner size="sm" /> : <Plus size={14} />} Add
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+              <label className="sw-label">Or add several at once (one per line: phone, name)</label>
               <textarea
                 className="sw-input min-h-[80px]"
                 placeholder={"+254712345678, Jane Mwangi\n+254798765432"}

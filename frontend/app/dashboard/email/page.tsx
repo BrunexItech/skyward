@@ -1,6 +1,7 @@
 "use client";
 
 import { Mail } from "lucide-react";
+import { EmailStats } from "@/components/email/EmailStats";
 import { FlyerComposer } from "@/components/email/FlyerComposer";
 import { CampaignHistory } from "@/components/email/CampaignHistory";
 
@@ -16,6 +17,7 @@ export default function EmailPage() {
         </p>
       </div>
 
+      <EmailStats />
       <FlyerComposer />
       <CampaignHistory />
     </div>

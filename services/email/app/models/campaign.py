@@ -34,6 +34,7 @@ class EmailCampaign(BaseModel):
 
     cta_label = Column(String(80), nullable=False, default="Book Now")
     cta_url = Column(String(1000), nullable=False, default="https://skywardairlines.com")
+    cc_emails = Column(JSON, default=list, nullable=False)
 
     # Snapshot of the segment filter used to resolve recipients at send time,
     # kept for audit ("who did we actually target") even if passenger data

@@ -29,6 +29,7 @@ export function FlyerComposer() {
   const [travelWindow, setTravelWindow] = useState("");
   const [ctaLabel, setCtaLabel] = useState("Book Now");
   const [ctaUrl, setCtaUrl] = useState("https://skywardairlines.com");
+  const [ccEmails, setCcEmails] = useState("");
   const [uploading, setUploading] = useState(false);
 
   const handleUpload = async (file: File) => {
@@ -58,6 +59,7 @@ export function FlyerComposer() {
         cta_label: ctaLabel,
         cta_url: ctaUrl,
         source: recipientSource,
+        cc_emails: ccEmails.split(",").map((e) => e.trim()).filter(Boolean),
         segment,
         extra_recipients: manualRecipients,
       }),
@@ -69,6 +71,7 @@ export function FlyerComposer() {
       setSubheading("");
       setBodyText("");
       setManualRecipients([]);
+      setCcEmails("");
     },
     onError: (err: any) => toast.error(err.message || "Could not send campaign"),
   });
@@ -162,6 +165,11 @@ export function FlyerComposer() {
               <label className="sw-label">Button link</label>
               <input className="sw-input" value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} />
             </div>
+          </div>
+
+          <div className="mt-3">
+            <label className="sw-label">Cc (optional, comma-separated — gets a copy of every email sent)</label>
+            <input className="sw-input" value={ccEmails} onChange={(e) => setCcEmails(e.target.value)} placeholder="manager@skywardairlines.com, sales@skywardairlines.com" />
           </div>
         </div>
 

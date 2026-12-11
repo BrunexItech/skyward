@@ -176,11 +176,14 @@ async def create_and_send_campaign(
     if len(recipients) > settings.MAX_RECIPIENTS_PER_SEND:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Segment too large ({len(recipients)}); max {settings.MAX_RECIPIENTS_PER_SEND} per send")
 
+    cc_emails = list(dict.fromkeys(e.strip().lower() for e in body.cc_emails if e.strip()))
+
     campaign = EmailCampaign(
         name=body.name, subject=body.subject, preheader=body.preheader,
         banner_image_url=body.banner_image_url, headline=body.headline, subheading=body.subheading,
         body_html=body.body_html, promo_route=body.promo_route, promo_price=body.promo_price,
         travel_window=body.travel_window, cta_label=body.cta_label, cta_url=body.cta_url,
+        cc_emails=cc_emails,
         segment_filters=body.segment.model_dump(), status=CampaignStatus.SENDING,
         recipient_count=len(recipients), created_by_id=user.id, created_by_name=user.email,
     )
@@ -193,11 +196,11 @@ async def create_and_send_campaign(
     await db.commit()
     await db.refresh(campaign)
 
-    background_tasks.add_task(_run_send, campaign_id, body.model_dump(), recipients)
+    background_tasks.add_task(_run_send, campaign_id, body.model_dump(), recipients, cc_emails)
     return campaign
 
 
-async def _run_send(campaign_id: str, body: dict, recipients: list[dict]) -> None:
+async def _run_send(campaign_id: str, body: dict, recipients: list[dict], cc_emails: list[str] | None = None) -> None:
     sent, failed = 0, 0
     async with AsyncSessionLocal() as db:
         effective = await get_effective_settings(db)
@@ -231,6 +234,7 @@ async def _run_send(campaign_id: str, body: dict, recipients: list[dict]) -> Non
                 items, host=effective.host, port=effective.port, user=effective.user,
                 password=effective.password, use_tls=effective.use_tls,
                 from_email=effective.from_email, from_name=effective.from_name,
+                cc_emails=cc_emails,
             )
             for row, (_, error) in zip(rows_in_order, results):
                 if error is None:
