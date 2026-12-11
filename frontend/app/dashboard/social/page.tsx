@@ -1,10 +1,9 @@
 "use client";
 
-import { Megaphone } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Megaphone, Share2 } from "lucide-react";
 import { Composer } from "@/components/social/Composer";
 import { PostsHistory } from "@/components/social/PostsHistory";
-import { ContentCalendarModal } from "@/components/social/ContentCalendarModal";
-import { ConnectionsPanelModal } from "@/components/social/ConnectionsPanelModal";
 import { InboxPanel } from "@/components/social/InboxPanel";
 
 export default function SocialPage() {
@@ -20,8 +19,12 @@ export default function SocialPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ConnectionsPanelModal />
-          <ContentCalendarModal />
+          <Link href="/dashboard/social/connections" className="sw-btn-secondary flex items-center gap-1.5 self-start">
+            <Share2 size={14} /> Connected accounts
+          </Link>
+          <Link href="/dashboard/social/calendar" className="sw-btn-secondary flex items-center gap-1.5 self-start">
+            <CalendarDays size={14} /> Content calendar
+          </Link>
         </div>
       </div>
 

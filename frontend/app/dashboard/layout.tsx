@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, Contact, Megaphone, Mail, MessageCircle, BookUser, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Contact, Megaphone, Mail, MessageCircle, ShieldCheck, Layers } from "lucide-react";
 import { useRequireAuth, useAuth } from "@/lib/auth";
 import { AppShell, type SidebarItem } from "@/components/layout/Sidebar";
 import { crmApi } from "@/lib/api";
@@ -31,9 +31,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     items.push({ href: "/dashboard/email", label: "Email", icon: Mail });
   }
   if (has("messaging:read")) {
-    items.push({ href: "/dashboard/messaging", label: "Messaging", icon: MessageCircle });
-    items.push({ href: "/dashboard/phonebook", label: "Phone Book", icon: BookUser });
+    items.push({
+      href: "/dashboard/messaging", label: "Messaging", icon: MessageCircle,
+      children: [
+        { href: "/dashboard/messaging/whatsapp", label: "WhatsApp" },
+        { href: "/dashboard/messaging/sms", label: "Bulk SMS" },
+      ],
+    });
   }
+
+  const manageChildren: { href: string; label: string }[] = [];
+  if (has("messaging:read")) manageChildren.push({ href: "/dashboard/phonebook", label: "Phone Book" });
+  if (has("social:read")) {
+    manageChildren.push({ href: "/dashboard/social/calendar", label: "Content Calendar" });
+    manageChildren.push({ href: "/dashboard/social/connections", label: "Connected Accounts" });
+  }
+  if (manageChildren.length) {
+    items.push({ href: manageChildren[0].href, label: "Manage", icon: Layers, children: manageChildren });
+  }
+
   if (has("admin:*")) {
     items.push({ href: "/admin/users", label: "Admin", icon: ShieldCheck });
   }

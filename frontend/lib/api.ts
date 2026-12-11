@@ -165,7 +165,7 @@ function uploadFileWithProgress<T>(base: string, path: string, file: File, onPro
 export const socialApi = {
   config: () => request<{ upload_post_configured: boolean }>(SOCIAL_BASE, "/social/config"),
   listConnections: () => request<any[]>(SOCIAL_BASE, "/social/connections"),
-  startConnect: (body: { profile_username: string; platforms?: string[] }) =>
+  startConnect: (body: { profile_username: string; platforms?: string[]; redirect_path?: string }) =>
     request<{ access_url: string }>(SOCIAL_BASE, "/social/connections/connect", { method: "POST", body: JSON.stringify(body) }),
   syncConnections: (profileUsername: string) =>
     request<any[]>(SOCIAL_BASE, `/social/connections/sync?profile_username=${encodeURIComponent(profileUsername)}`, { method: "POST" }),

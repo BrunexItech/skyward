@@ -4,13 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronsLeft, ChevronsRight, LogOut, LucideIcon, Menu, X } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, LucideIcon, Menu, X } from "lucide-react";
 
 export type SidebarItem = {
   href: string;
   label: string;
   icon: LucideIcon;
   badge?: number;
+  children?: { href: string; label: string }[];
 };
 
 const STORAGE_KEY = "sw_sidebar_collapsed";
@@ -108,29 +109,38 @@ export function AppShell({
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
           {items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + "/");
+            const hasChildren = !!item.children?.length;
+            const childActive = hasChildren && item.children!.some((c) => pathname === c.href || pathname.startsWith(c.href + "/"));
+            const active = pathname === item.href || pathname.startsWith(item.href + "/") || childActive;
+
+            if (!hasChildren) {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={collapsed ? item.label : undefined}
+                  className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
+                    active ? "bg-white/[0.07] text-[color:var(--sw-text)]" : "text-[color:var(--sw-muted)] hover:bg-white/[0.04] hover:text-[color:var(--sw-text)]"
+                  }`}
+                >
+                  {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[color:var(--sw-red)]" />}
+                  <item.icon size={17} className="shrink-0" />
+                  <span className={collapsed ? "truncate md:hidden" : "truncate"}>{item.label}</span>
+                  {!!item.badge && (
+                    <span
+                      className={`flex min-w-[18px] items-center justify-center rounded-full bg-[color:var(--sw-red)] px-1 text-[10px] font-bold text-white ${
+                        collapsed ? "md:absolute md:-right-0.5 md:-top-0.5" : "ml-auto"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            }
+
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={collapsed ? item.label : undefined}
-                className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
-                  active ? "bg-white/[0.07] text-[color:var(--sw-text)]" : "text-[color:var(--sw-muted)] hover:bg-white/[0.04] hover:text-[color:var(--sw-text)]"
-                }`}
-              >
-                {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[color:var(--sw-red)]" />}
-                <item.icon size={17} className="shrink-0" />
-                <span className={collapsed ? "truncate md:hidden" : "truncate"}>{item.label}</span>
-                {!!item.badge && (
-                  <span
-                    className={`flex min-w-[18px] items-center justify-center rounded-full bg-[color:var(--sw-red)] px-1 text-[10px] font-bold text-white ${
-                      collapsed ? "md:absolute md:-right-0.5 md:-top-0.5" : "ml-auto"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </Link>
+              <NavGroup key={item.href} item={item} active={active} childActive={childActive} collapsed={collapsed} pathname={pathname} />
             );
           })}
         </nav>
@@ -163,6 +173,72 @@ export function AppShell({
 
       {/* ---- main content: full width on mobile, offset by the fixed sidebar at md+ ---- */}
       <main className="min-h-screen min-w-0 overflow-x-hidden p-5 sm:p-7 md:ml-[var(--sw-sidebar-w)] md:p-8">{children}</main>
+    </div>
+  );
+}
+
+/** A sidebar item with sub-modules (e.g. Messaging -> WhatsApp, SMS, Phone
+ * Book) — expands in place instead of each submodule needing its own
+ * top-level nav slot. Starts expanded whenever a child route is active. */
+function NavGroup({
+  item, active, childActive, collapsed, pathname,
+}: {
+  item: SidebarItem; active: boolean; childActive: boolean; collapsed: boolean; pathname: string;
+}) {
+  const [open, setOpen] = useState(childActive);
+
+  useEffect(() => {
+    if (childActive) setOpen(true);
+  }, [childActive]);
+
+  if (collapsed) {
+    // Collapsed rail: link straight to the first submodule, no nested menu.
+    return (
+      <Link
+        href={item.children![0].href}
+        title={item.label}
+        className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
+          active ? "bg-white/[0.07] text-[color:var(--sw-text)]" : "text-[color:var(--sw-muted)] hover:bg-white/[0.04] hover:text-[color:var(--sw-text)]"
+        }`}
+      >
+        {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[color:var(--sw-red)]" />}
+        <item.icon size={17} className="shrink-0" />
+      </Link>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors ${
+          active ? "bg-white/[0.07] text-[color:var(--sw-text)]" : "text-[color:var(--sw-muted)] hover:bg-white/[0.04] hover:text-[color:var(--sw-text)]"
+        }`}
+      >
+        {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[color:var(--sw-red)]" />}
+        <item.icon size={17} className="shrink-0" />
+        <span className="truncate">{item.label}</span>
+        <ChevronDown size={14} className={`ml-auto shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="ml-[1.1rem] mt-0.5 flex flex-col gap-0.5 border-l border-white/10 pl-3.5">
+          {item.children!.map((child) => {
+            const childIsActive = pathname === child.href || pathname.startsWith(child.href + "/");
+            return (
+              <Link
+                key={child.href}
+                href={child.href}
+                className={`rounded-lg px-2.5 py-2 text-[12.5px] font-medium transition-colors ${
+                  childIsActive ? "text-[color:var(--sw-text)]" : "text-[color:var(--sw-muted)] hover:text-[color:var(--sw-text)]"
+                }`}
+              >
+                {child.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

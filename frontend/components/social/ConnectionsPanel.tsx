@@ -39,7 +39,8 @@ export function ConnectionsPanel() {
   const { data: config } = useQuery({ queryKey: ["social-config"], queryFn: socialApi.config });
 
   const connect = useMutation({
-    mutationFn: (platform: string) => socialApi.startConnect({ profile_username: profileUsername, platforms: [platform] }),
+    mutationFn: (platform: string) =>
+      socialApi.startConnect({ profile_username: profileUsername, platforms: [platform], redirect_path: "/dashboard/social/connections?connected=1" }),
     onSuccess: (data) => {
       window.open(data.access_url, "_blank", "noopener,noreferrer");
       toast.success("Opened the connect page in a new tab — click Sync status once you're done");
