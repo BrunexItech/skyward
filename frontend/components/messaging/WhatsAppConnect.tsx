@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { QrCode, CheckCircle2, LogOut, RefreshCw } from "lucide-react";
+import Image from "next/image";
+import { QrCode, CheckCircle2, LogOut, Smartphone } from "lucide-react";
 import toast from "react-hot-toast";
 import { messagingApi } from "@/lib/api";
+import { Spinner } from "@/components/ui/Spinner";
 
 export function WhatsAppConnect() {
   const qc = useQueryClient();
@@ -66,13 +68,46 @@ export function WhatsAppConnect() {
             <LogOut size={14} /> Disconnect
           </button>
         ) : status?.status === "qr" && status.qr ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white p-4">
-            <img src={status.qr} alt="Scan with WhatsApp" className="size-48" />
-            <p className="text-[12px] text-[color:var(--sw-ink)]">Open WhatsApp on the airline's phone, then Linked Devices &gt; Link a Device.</p>
+          <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-6 sm:flex-row sm:items-start sm:gap-6">
+            <div className="relative shrink-0">
+              <div className="relative rounded-2xl bg-white p-4 shadow-[0_8px_30px_-8px_rgba(0,0,0,0.5)]">
+                <img src={status.qr} alt="Scan with WhatsApp" className="size-44 rounded-lg" />
+                <span className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[color:var(--sw-navy)] shadow-md">
+                  <Image src="/brand/icon-512.png" alt="" width={20} height={20} className="rounded-sm object-contain" />
+                </span>
+              </div>
+              <div className="mt-3 flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[color:var(--sw-red)]">
+                <span className="relative flex size-1.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-[color:var(--sw-red)] opacity-75" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-[color:var(--sw-red)]" />
+                </span>
+                Waiting for scan
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-[color:var(--sw-text)]">Link the airline's WhatsApp number</p>
+              <ol className="mt-2.5 flex flex-col gap-2 text-[12.5px] text-[color:var(--sw-muted)]">
+                {[
+                  "Open WhatsApp on the airline's phone",
+                  "Tap Settings, then Linked Devices",
+                  "Tap \"Link a Device\" and scan this code",
+                ].map((step, i) => (
+                  <li key={step} className="flex items-start gap-2">
+                    <span className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full bg-[color:var(--sw-red)]/15 text-[10px] font-bold text-[color:var(--sw-red)]">
+                      {i + 1}
+                    </span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[color:var(--sw-muted)]/80">
+                <Smartphone size={12} /> This code refreshes automatically — no need to reload.
+              </p>
+            </div>
           </div>
         ) : status?.status === "linking" || status?.status === "connecting" ? (
-          <div className="flex items-center gap-2 text-[13px] text-[color:var(--sw-muted)]">
-            <RefreshCw size={14} className="animate-spin" /> Linking, hold on...
+          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3.5 text-[13px] text-[color:var(--sw-muted)]">
+            <Spinner size="sm" /> Linking, hold on...
           </div>
         ) : (
           <button className="sw-btn-primary flex items-center gap-2" onClick={() => connect.mutate()} disabled={connect.isPending}>

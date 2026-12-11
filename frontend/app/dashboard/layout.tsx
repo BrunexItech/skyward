@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, Contact, Megaphone, Mail, MessageCircle, ShieldCheck, Layers } from "lucide-react";
+import { LayoutDashboard, Contact, Megaphone, Mail, MessageCircle, ShieldCheck, Layers, BarChart3 } from "lucide-react";
 import { useRequireAuth, useAuth } from "@/lib/auth";
 import { AppShell, type SidebarItem } from "@/components/layout/Sidebar";
 import { crmApi } from "@/lib/api";
@@ -55,6 +55,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (manageChildren.length) {
     items.push({ href: manageChildren[0].href, label: "Manage", icon: Layers, children: manageChildren });
   }
+
+  items.push({ href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 });
 
   if (has("admin:*")) {
     items.push({ href: "/admin/users", label: "Admin", icon: ShieldCheck });

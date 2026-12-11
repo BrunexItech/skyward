@@ -197,6 +197,8 @@ export const emailApi = {
   createCampaign: (body: any) => request<any>(EMAIL_BASE, "/email/campaigns", { method: "POST", body: JSON.stringify(body) }),
   getSettings: () => request<any>(EMAIL_BASE, "/email/settings"),
   updateSettings: (body: any) => request<any>(EMAIL_BASE, "/email/settings", { method: "PUT", body: JSON.stringify(body) }),
+  sendAnalyticsReport: (body: { recipient_email: string; period_label: string; sections: { title: string; rows: [string, string][] }[] }) =>
+    request<any>(EMAIL_BASE, "/email/analytics/send", { method: "POST", body: JSON.stringify(body) }),
 };
 
 export const messagingApi = {

@@ -126,3 +126,14 @@ class EmailSettingsUpdate(BaseModel):
     logo_url: str | None = None
     brand_color: str | None = None
     signature: str | None = None
+
+
+class AnalyticsSection(BaseModel):
+    title: str
+    rows: list[tuple[str, str]]
+
+
+class AnalyticsReportIn(BaseModel):
+    recipient_email: str
+    period_label: str
+    sections: list[AnalyticsSection]
