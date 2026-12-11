@@ -187,6 +187,10 @@ export const emailApi = {
   uploadBanner: (file: File) => uploadFile<{ url: string }>(EMAIL_BASE, "/email/uploads", file),
   previewRecipients: (segment: { stage?: string; loyalty_tier?: string; preferred_route?: string; source?: string }) =>
     request<any>(EMAIL_BASE, "/email/recipients/preview", { method: "POST", body: JSON.stringify(segment) }),
+  parseRecipientsCsv: (file: File) =>
+    uploadFile<{ total_rows: number; recipients: { name: string | null; email: string }[]; errors: { row: number; reason: string }[] }>(
+      EMAIL_BASE, "/email/recipients/parse-csv", file,
+    ),
   listCampaigns: () => request<any[]>(EMAIL_BASE, "/email/campaigns"),
   getCampaign: (id: string) => request<any>(EMAIL_BASE, `/email/campaigns/${id}`),
   listSends: (id: string) => request<any[]>(EMAIL_BASE, `/email/campaigns/${id}/sends`),

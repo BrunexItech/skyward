@@ -1,4 +1,7 @@
+import csv
+import io
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -12,7 +15,8 @@ from app.core.deps import CurrentUser, require_permission
 from app.db import AsyncSessionLocal, get_db
 from app.models.campaign import CampaignStatus, EmailCampaign, EmailSend
 from app.schemas.email import (
-    CampaignCreate, CampaignOut, CampaignSendOut, SegmentFilter, SegmentPreviewOut, SegmentRecipientOut, UploadOut,
+    CampaignCreate, CampaignOut, CampaignSendOut, CsvParseResult, CsvRecipientError, ExtraRecipientIn,
+    SegmentFilter, SegmentPreviewOut, SegmentRecipientOut, UploadOut,
 )
 from app.services import crm_client
 from app.services.flyer_renderer import render_campaign_html
@@ -50,6 +54,54 @@ async def upload_banner(file: UploadFile = File(...), user: CurrentUser = Depend
     with open(dest, "wb") as f:
         f.write(content)
     return UploadOut(url=f"{settings.PUBLIC_BASE_URL}/api/email/static/{name}")
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_CSV_COLUMN_ALIASES = {
+    "name": "name", "full name": "name", "recipient name": "name", "passenger name": "name",
+    "email": "email", "email address": "email",
+}
+
+
+@router.post("/recipients/parse-csv", response_model=CsvParseResult)
+async def parse_recipients_csv(
+    file: UploadFile = File(...), user: CurrentUser = Depends(require_permission("email:write")),
+):
+    """Parses an ad-hoc recipient list (name optional, email required) for a
+    one-off send — these people don't need to already exist in the CRM."""
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "File must be UTF-8 encoded CSV")
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "CSV has no header row")
+    field_map = {raw_name: _CSV_COLUMN_ALIASES.get((raw_name or "").strip().lower()) for raw_name in reader.fieldnames}
+
+    recipients: list[ExtraRecipientIn] = []
+    errors: list[CsvRecipientError] = []
+    seen_emails: set[str] = set()
+    total_rows = 0
+
+    for i, raw_row in enumerate(reader, start=2):
+        total_rows += 1
+        row = {field_map[k]: (v or "").strip() for k, v in raw_row.items() if field_map.get(k)}
+        email = (row.get("email") or "").lower()
+        if not email:
+            errors.append(CsvRecipientError(row=i, reason="Missing email"))
+            continue
+        if not _EMAIL_RE.match(email):
+            errors.append(CsvRecipientError(row=i, reason=f"Invalid email: {email}"))
+            continue
+        if email in seen_emails:
+            errors.append(CsvRecipientError(row=i, reason="Duplicate email in file"))
+            continue
+        seen_emails.add(email)
+        recipients.append(ExtraRecipientIn(name=row.get("name") or None, email=email))
+
+    return CsvParseResult(total_rows=total_rows, recipients=recipients, errors=errors[:50])
 
 
 @router.post("/recipients/preview", response_model=SegmentPreviewOut)
@@ -104,11 +156,23 @@ async def create_and_send_campaign(
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_permission("email:write")),
 ):
-    auth_header = request.headers.get("Authorization", "")
-    segment_data = await crm_client.resolve_segment(auth_header, body.segment.model_dump())
-    recipients = segment_data["recipients"]
-    if not recipients:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No passengers match this segment (with a known email)")
+    if body.source == "manual":
+        seen: set[str] = set()
+        recipients = []
+        for r in body.extra_recipients:
+            email = r.email.strip().lower()
+            if not email or email in seen:
+                continue
+            seen.add(email)
+            recipients.append({"id": None, "name": r.name or email, "email": email})
+        if not recipients:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "No recipients given — add at least one email")
+    else:
+        auth_header = request.headers.get("Authorization", "")
+        segment_data = await crm_client.resolve_segment(auth_header, body.segment.model_dump())
+        recipients = segment_data["recipients"]
+        if not recipients:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "No passengers match this segment (with a known email)")
     if len(recipients) > settings.MAX_RECIPIENTS_PER_SEND:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Segment too large ({len(recipients)}); max {settings.MAX_RECIPIENTS_PER_SEND} per send")
 
@@ -141,15 +205,17 @@ async def _run_send(campaign_id: str, body: dict, recipients: list[dict]) -> Non
         send_rows = (
             await db.execute(select(EmailSend).where(EmailSend.campaign_id == campaign_id))
         ).scalars().all()
-        send_by_passenger = {row.passenger_id: row for row in send_rows}
+        send_by_recipient = {(row.passenger_id, row.recipient_email): row for row in send_rows}
 
         items: list[tuple[str, str, str, str | None]] = []
         rows_in_order: list[EmailSend] = []
         for r in recipients:
-            row = send_by_passenger.get(r["id"])
+            row = send_by_recipient.get((r["id"], r["email"]))
             if row is None:
                 continue
-            unsub = make_unsubscribe_url(r["id"])
+            # Ad-hoc (CSV/typed-in) recipients aren't CRM passengers, so there's
+            # no record to opt out of — skip the unsubscribe link for them.
+            unsub = make_unsubscribe_url(r["id"]) if r["id"] else None
             html = render_campaign_html(
                 recipient_name=r["name"], headline=body["headline"], subheading=body.get("subheading"),
                 body_html=body.get("body_html"), banner_image_url=body.get("banner_image_url"),

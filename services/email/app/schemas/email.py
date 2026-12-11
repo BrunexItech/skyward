@@ -27,6 +27,22 @@ class SegmentPreviewOut(BaseModel):
     sample: list[SegmentRecipientOut]
 
 
+class ExtraRecipientIn(BaseModel):
+    name: str | None = None
+    email: str
+
+
+class CsvRecipientError(BaseModel):
+    row: int
+    reason: str
+
+
+class CsvParseResult(BaseModel):
+    total_rows: int
+    recipients: list[ExtraRecipientIn]
+    errors: list[CsvRecipientError]
+
+
 class CampaignCreate(BaseModel):
     name: str
     subject: str
@@ -40,7 +56,9 @@ class CampaignCreate(BaseModel):
     travel_window: str | None = None
     cta_label: str = "Book Now"
     cta_url: str = "https://skywardairlines.com"
+    source: str = "segment"  # segment|manual — manual uses extra_recipients instead of resolving a CRM segment
     segment: SegmentFilter = SegmentFilter()
+    extra_recipients: list[ExtraRecipientIn] = []
 
 
 class CampaignOut(BaseModel):

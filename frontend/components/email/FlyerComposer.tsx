@@ -6,6 +6,7 @@ import { ImagePlus, Send } from "lucide-react";
 import toast from "react-hot-toast";
 import { crmApi, emailApi } from "@/lib/api";
 import { FlyerPreview } from "./FlyerPreview";
+import { ManualRecipients, type ManualRecipient } from "./ManualRecipients";
 import { SegmentBuilder, type Segment } from "./SegmentBuilder";
 
 export function FlyerComposer() {
@@ -14,7 +15,9 @@ export function FlyerComposer() {
   const { data: config } = useQuery({ queryKey: ["email-config"], queryFn: emailApi.config });
   const { data: routes } = useQuery({ queryKey: ["crm-routes"], queryFn: crmApi.routes });
 
+  const [recipientSource, setRecipientSource] = useState<"segment" | "manual">("segment");
   const [segment, setSegment] = useState<Segment>({});
+  const [manualRecipients, setManualRecipients] = useState<ManualRecipient[]>([]);
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [headline, setHeadline] = useState("");
@@ -54,18 +57,23 @@ export function FlyerComposer() {
         travel_window: travelWindow || undefined,
         cta_label: ctaLabel,
         cta_url: ctaUrl,
+        source: recipientSource,
         segment,
+        extra_recipients: manualRecipients,
       }),
     onSuccess: (campaign) => {
       qc.invalidateQueries({ queryKey: ["email-campaigns"] });
-      toast.success(`Sending to ${campaign.recipient_count} passenger(s)`);
+      toast.success(`Sending to ${campaign.recipient_count} recipient(s)`);
       setSubject("");
       setHeadline("");
       setSubheading("");
       setBodyText("");
+      setManualRecipients([]);
     },
     onError: (err: any) => toast.error(err.message || "Could not send campaign"),
   });
+
+  const canSend = recipientSource === "segment" || manualRecipients.length > 0;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
@@ -157,12 +165,35 @@ export function FlyerComposer() {
           </div>
         </div>
 
-        <SegmentBuilder segment={segment} onChange={setSegment} />
+        <div className="sw-card p-1.5">
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setRecipientSource("segment")}
+              className={`flex-1 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${recipientSource === "segment" ? "bg-[color:var(--sw-red)] text-white" : "text-[color:var(--sw-muted)] hover:text-white"}`}
+            >
+              People already in the system
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecipientSource("manual")}
+              className={`flex-1 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${recipientSource === "manual" ? "bg-[color:var(--sw-red)] text-white" : "text-[color:var(--sw-muted)] hover:text-white"}`}
+            >
+              CSV upload / type in
+            </button>
+          </div>
+        </div>
+
+        {recipientSource === "segment" ? (
+          <SegmentBuilder segment={segment} onChange={setSegment} />
+        ) : (
+          <ManualRecipients recipients={manualRecipients} onChange={setManualRecipients} />
+        )}
 
         <button
           className="sw-btn-primary flex w-fit items-center gap-2 px-6! py-3!"
           onClick={() => send.mutate()}
-          disabled={send.isPending || !subject || !headline}
+          disabled={send.isPending || !subject || !headline || !canSend}
         >
           <Send size={16} /> {send.isPending ? "Sending..." : "Send campaign"}
         </button>
