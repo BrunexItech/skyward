@@ -25,7 +25,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: "/dashboard/crm", label: "CRM", icon: Contact, badge: leadSummary?.new },
   ];
   if (has("social:read")) {
-    items.push({ href: "/dashboard/social", label: "Social", icon: Megaphone });
+    items.push({
+      href: "/dashboard/social", label: "Social", icon: Megaphone,
+      children: [
+        { href: "/dashboard/social", label: "Composer" },
+        { href: "/dashboard/social/inbox", label: "Inbox" },
+      ],
+    });
   }
   if (has("email:write")) {
     items.push({ href: "/dashboard/email", label: "Email", icon: Mail });
