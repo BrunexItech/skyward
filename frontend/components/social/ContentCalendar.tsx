@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, startOfMonth, startOfWeek, subMonths, subWeeks,
 } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, FilePenLine, Plus } from "lucide-react";
+import toast from "react-hot-toast";
 import { socialApi } from "@/lib/api";
 
 type ViewMode = "month" | "week";
@@ -25,10 +26,32 @@ function postDate(p: any): Date | null {
 }
 
 export function ContentCalendar() {
+  const qc = useQueryClient();
   const { data: posts } = useQuery({ queryKey: ["social-posts"], queryFn: socialApi.listPosts });
   const [mode, setMode] = useState<ViewMode>("month");
   const [anchor, setAnchor] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [draftCaption, setDraftCaption] = useState("");
+
+  const saveDraft = useMutation({
+    mutationFn: () =>
+      socialApi.createPost({
+        profile_username: "skyward-airlines",
+        kind: "text",
+        platforms: [],
+        caption: draftCaption,
+        scheduled_at: selectedDay ? selectedDay.toISOString() : undefined,
+        save_as_draft: true,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["social-posts"] });
+      setDraftCaption("");
+      setDraftOpen(false);
+      toast.success("Draft saved");
+    },
+    onError: (err: any) => toast.error(err.message || "Could not save draft"),
+  });
 
   const days = useMemo(() => {
     if (mode === "month") {
@@ -105,7 +128,10 @@ export function ContentCalendar() {
           return (
             <button
               key={key}
-              onClick={() => setSelectedDay(day)}
+              onClick={() => {
+                setSelectedDay(day);
+                setDraftOpen(false);
+              }}
               className={`flex flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition-colors ${
                 mode === "week" ? "min-h-[110px]" : "min-h-[70px]"
               } ${selected ? "border-[color:var(--sw-red)]/40 bg-[color:var(--sw-red)]/10" : "border-white/10 hover:border-white/20"} ${dimmed ? "opacity-35" : ""}`}
@@ -131,8 +157,19 @@ export function ContentCalendar() {
 
       {selectedDay && (
         <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
-          <h4 className="text-[13px] font-semibold">{format(selectedDay, "EEEE, MMMM d")}</h4>
-          {selectedPosts.length === 0 ? (
+          <div className="flex items-center justify-between gap-3">
+            <h4 className="text-[13px] font-semibold">{format(selectedDay, "EEEE, MMMM d")}</h4>
+            {!draftOpen && (
+              <button
+                onClick={() => setDraftOpen(true)}
+                className="flex items-center gap-1 text-[12px] font-medium text-[color:var(--sw-red)] hover:underline"
+              >
+                <Plus size={13} /> New draft
+              </button>
+            )}
+          </div>
+
+          {selectedPosts.length === 0 && !draftOpen ? (
             <p className="mt-2 text-[12.5px] text-[color:var(--sw-muted)]">Nothing scheduled or posted on this day.</p>
           ) : (
             <div className="mt-2 divide-y divide-white/10">
@@ -147,6 +184,32 @@ export function ContentCalendar() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {draftOpen && (
+            <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <label className="flex items-center gap-1.5 text-[11.5px] font-medium text-[color:var(--sw-muted)]">
+                <FilePenLine size={12} /> Draft idea for this day
+              </label>
+              <textarea
+                className="sw-input mt-1.5 min-h-[70px]"
+                placeholder="A rough idea or caption — no need to pick media or platforms yet."
+                value={draftCaption}
+                onChange={(e) => setDraftCaption(e.target.value)}
+              />
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  className="sw-btn-primary"
+                  onClick={() => saveDraft.mutate()}
+                  disabled={saveDraft.isPending || !draftCaption.trim()}
+                >
+                  {saveDraft.isPending ? "Saving…" : "Save draft"}
+                </button>
+                <button className="sw-btn-secondary" onClick={() => setDraftOpen(false)}>
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
         </div>

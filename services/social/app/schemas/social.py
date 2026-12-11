@@ -29,11 +29,12 @@ class ConnectResponse(BaseModel):
 class PostCreate(BaseModel):
     profile_username: str
     kind: str = "text"  # text | photos | video
-    platforms: list[str]
+    platforms: list[str] = []
     caption: str | None = None
     media_urls: list[str] = []
     media_type: str | None = None  # Instagram-only: "STORIES" to post as a story instead of feed/REELS
     scheduled_at: datetime | None = None
+    save_as_draft: bool = False  # true: just save it, never calls Upload Post
 
 
 class PostOut(BaseModel):

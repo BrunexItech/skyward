@@ -155,8 +155,6 @@ async def list_posts(
 async def create_post(
     body: PostCreate, db: AsyncSession = Depends(get_db), user: CurrentUser = Depends(require_permission("social:write")),
 ):
-    if not upload_post_client.is_configured:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "UPLOAD_POST_API_KEY is not configured")
     try:
         kind = PostKind(body.kind)
     except ValueError:
@@ -164,6 +162,22 @@ async def create_post(
 
     if body.media_type and (kind == PostKind.TEXT or body.platforms != ["instagram"]):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Story posts need photos or video and must target Instagram only")
+
+    if body.save_as_draft:
+        # Never touches Upload Post — just an idea parked on the content
+        # calendar until someone opens it and actually publishes/schedules it.
+        post = Post(
+            profile_username=body.profile_username, kind=kind, platforms=body.platforms,
+            caption=body.caption, media_urls=body.media_urls, media_type=body.media_type, status=PostStatus.DRAFT,
+            scheduled_at=body.scheduled_at, created_by_id=user.id, created_by_name=user.email,
+        )
+        db.add(post)
+        await db.commit()
+        await db.refresh(post)
+        return post
+
+    if not upload_post_client.is_configured:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "UPLOAD_POST_API_KEY is not configured")
 
     scheduled_date = body.scheduled_at.isoformat() if body.scheduled_at else None
     post = Post(
