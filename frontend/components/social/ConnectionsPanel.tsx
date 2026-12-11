@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
 import {
@@ -61,6 +61,17 @@ export function ConnectionsPanel() {
     mutationFn: (id: string) => socialApi.disconnect(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["social-connections"] }),
   });
+
+  // Opening this panel is almost always right after connecting an account on
+  // Upload Post's site, so refresh from source once instead of making staff
+  // remember to click "Sync status" themselves.
+  const didAutoSync = useRef(false);
+  useEffect(() => {
+    if (didAutoSync.current) return;
+    didAutoSync.current = true;
+    sync.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const startConnect = (platform: string) => {
     setConnectingPlatform(platform);

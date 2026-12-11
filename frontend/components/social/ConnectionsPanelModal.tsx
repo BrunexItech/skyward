@@ -1,13 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Share2, X } from "lucide-react";
 import { ConnectionsPanel } from "@/components/social/ConnectionsPanel";
 
 /** Connected accounts sit behind a button instead of inline on the page —
- * staff open it only when they actually need to connect/check an account. */
+ * staff open it only when they actually need to connect/check an account.
+ * Upload Post's connect flow redirects back here with ?connected=1, so we
+ * auto-open this panel (and it auto-syncs on open) instead of leaving staff
+ * on the plain social page wondering why nothing changed. */
 export function ConnectionsPanelModal() {
+  return (
+    <Suspense fallback={null}>
+      <ConnectionsPanelModalInner />
+    </Suspense>
+  );
+}
+
+function ConnectionsPanelModalInner() {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("connected") === "1") {
+      setOpen(true);
+      router.replace("/dashboard/social");
+    }
+  }, [searchParams, router]);
 
   return (
     <>
