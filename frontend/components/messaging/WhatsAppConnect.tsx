@@ -36,6 +36,9 @@ export function WhatsAppConnect() {
     onSuccess: () => {
       toast.success("WhatsApp disconnected");
       qc.invalidateQueries({ queryKey: ["wa-status"] });
+      // The backend wipes cached conversation history on disconnect too —
+      // drop it from the client cache now instead of waiting on the next poll.
+      qc.invalidateQueries({ queryKey: ["wa-inbox"] });
     },
     onError: (e: any) => toast.error(e.message || "Failed to disconnect"),
   });

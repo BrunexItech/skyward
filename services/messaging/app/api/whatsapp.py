@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -64,6 +64,9 @@ async def wa_disconnect(
     row.status = "disconnected"
     row.phone = None
     row.connected_at = None
+    # Cached conversation history belongs to the session that's being torn down —
+    # a fresh scan starts clean rather than showing a stale previous number's chats.
+    await db.execute(delete(WhatsAppMessage))
     await db.commit()
 
 
@@ -117,6 +120,7 @@ async def webhook_status(request: Request, db: AsyncSession = Depends(get_db)):
     if row.status in ("disconnected", "logged_out"):
         row.phone = None
         row.connected_at = None
+        await db.execute(delete(WhatsAppMessage))
     await db.commit()
     return {"ok": True}
 
