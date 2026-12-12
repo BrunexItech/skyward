@@ -33,7 +33,7 @@ export default function SmsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Tile label="SMS campaigns" value={all.length} color="#60a5fa" />
         <Tile label="Delivered" value={delivered} color="#34d399" />
         <Tile label="Failed" value={failed} color="var(--sw-red)" />

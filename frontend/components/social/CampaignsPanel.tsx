@@ -135,7 +135,7 @@ function NewCampaignModal({ platforms, onClose }: { platforms: string[]; onClose
             <label className="sw-label">Brief</label>
             <textarea className="sw-input min-h-[70px]" placeholder="What's this campaign about?" value={brief} onChange={(e) => setBrief(e.target.value)} />
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <div>
               <label className="sw-label">Budget</label>
               <input className="sw-input" type="number" min={0} value={budget} onChange={(e) => setBudget(e.target.value)} />
