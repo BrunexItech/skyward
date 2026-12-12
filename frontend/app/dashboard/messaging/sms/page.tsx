@@ -39,7 +39,7 @@ export default function SmsPage() {
         <Tile label="Failed" value={failed} color="var(--sw-red)" />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start grid-cols-1 gap-5 xl:grid-cols-[1.3fr_1fr]">
         <BulkComposer channel="sms" />
         <CampaignHistory channel="sms" />
       </div>
