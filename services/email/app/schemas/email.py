@@ -60,6 +60,7 @@ class CampaignCreate(BaseModel):
     segment: SegmentFilter = SegmentFilter()
     extra_recipients: list[ExtraRecipientIn] = []
     cc_emails: list[str] = []
+    reply_to: str | None = None
 
 
 class CampaignOut(BaseModel):
@@ -77,6 +78,7 @@ class CampaignOut(BaseModel):
     cta_label: str
     cta_url: str
     cc_emails: list[str] = []
+    reply_to: str | None = None
     segment_filters: dict
     status: str
     recipient_count: int

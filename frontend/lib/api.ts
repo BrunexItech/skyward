@@ -187,7 +187,7 @@ export const socialApi = {
 };
 
 export const emailApi = {
-  config: () => request<{ smtp_configured: boolean; from_email: string }>(EMAIL_BASE, "/email/config"),
+  config: () => request<{ smtp_configured: boolean; from_email: string; from_name: string | null }>(EMAIL_BASE, "/email/config"),
   uploadBanner: (file: File) => uploadFile<{ url: string }>(EMAIL_BASE, "/email/uploads", file),
   previewRecipients: (segment: { stage?: string; loyalty_tier?: string; preferred_route?: string; source?: string }) =>
     request<any>(EMAIL_BASE, "/email/recipients/preview", { method: "POST", body: JSON.stringify(segment) }),

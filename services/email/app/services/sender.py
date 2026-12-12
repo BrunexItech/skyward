@@ -35,6 +35,7 @@ def _plaintext_fallback(html_body: str) -> str:
 def _build_message(
     to_email: str, subject: str, html_body: str, *,
     from_email: str, from_name: str, unsubscribe_url: str | None, cc_emails: list[str] | None = None,
+    reply_to: str | None = None,
 ) -> MIMEMultipart:
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
@@ -42,6 +43,8 @@ def _build_message(
     msg["To"] = to_email
     if cc_emails:
         msg["Cc"] = ", ".join(cc_emails)
+    if reply_to:
+        msg["Reply-To"] = reply_to
     if unsubscribe_url:
         # RFC 8058 one-click unsubscribe — Gmail/Yahoo/Outlook show a native
         # "Unsubscribe" affordance next to the sender when this is present,
@@ -80,18 +83,20 @@ def _send_batch_sync(
 async def send_batch(
     items: list[tuple[str, str, str, str | None]], *,
     host: str, port: int, user: str, password: str, use_tls: bool, from_email: str, from_name: str,
-    cc_emails: list[str] | None = None,
+    cc_emails: list[str] | None = None, reply_to: str | None = None,
 ) -> list[tuple[str, Exception | None]]:
     """`items` = [(to_email, subject, html_body, unsubscribe_url), ...] — the
     whole campaign goes out over one SMTP connection instead of one per
     recipient, so a few hundred/thousand sends take one login, not hundreds.
     `cc_emails`, if given, is copied on every message in the batch (the same
-    internal stakeholders monitoring the whole campaign, not per-recipient)."""
+    internal stakeholders monitoring the whole campaign, not per-recipient).
+    `reply_to`, if given, sets the Reply-To header so a recipient's reply
+    goes to that address instead of the From address."""
     messages = [
         (
             to_email,
             [to_email, *(cc_emails or [])],
-            _build_message(to_email, subject, html_body, from_email=from_email, from_name=from_name, unsubscribe_url=unsub, cc_emails=cc_emails),
+            _build_message(to_email, subject, html_body, from_email=from_email, from_name=from_name, unsubscribe_url=unsub, cc_emails=cc_emails, reply_to=reply_to),
         )
         for to_email, subject, html_body, unsub in items
     ]
